@@ -96,6 +96,55 @@ test.describe('Janitorial Contract mode', () => {
     expect(Buffer.from(body.data.pdfAttachment.content, 'base64').subarray(0, 5).toString('latin1')).toBe('%PDF-');
   });
 
+  test('daily, biweekly, and monthly frequencies keep the weekly base and change only the frequency factor', async ({ page }) => {
+    // Office default: 5,000 x $0.85 + 2 x $45 = $4,340 before frequency. 12-month annual takes 5% off.
+    await fillContractForm(page);
+
+    await page.locator('#serviceFrequency').selectOption('daily');
+    await expect(page.getByText('$19,530', { exact: true })).toBeVisible();
+    await expect(page.getByText('$222,642', { exact: true })).toBeVisible();
+
+    await page.locator('#serviceFrequency').selectOption('bi_weekly');
+    await expect(page.getByText('$2,604', { exact: true })).toBeVisible();
+    await expect(page.getByText('$29,685.6', { exact: true })).toBeVisible();
+
+    await page.locator('#serviceFrequency').selectOption('monthly');
+    await expect(page.getByText('$1,302', { exact: true })).toBeVisible();
+    await expect(page.getByText('$14,842.8', { exact: true })).toBeVisible();
+  });
+
+  test('6, 24, and 36 month terms discount the annual total and leave the monthly rate unchanged', async ({ page }) => {
+    await fillContractForm(page);
+
+    await page.locator('#contractLength').selectOption('6');
+    await expect(page.getByText('$4,340', { exact: true })).toBeVisible();
+    await expect(page.getByText('$52,080', { exact: true })).toBeVisible();
+
+    await page.locator('#contractLength').selectOption('24');
+    await expect(page.getByText('$4,340', { exact: true })).toBeVisible();
+    await expect(page.getByText('$46,872', { exact: true })).toBeVisible();
+    await expect(page.getByText('10% contract discount applied')).toBeVisible();
+
+    await page.locator('#contractLength').selectOption('36');
+    await expect(page.getByText('$4,340', { exact: true })).toBeVisible();
+    await expect(page.getByText('$44,268', { exact: true })).toBeVisible();
+    await expect(page.getByText('15% contract discount applied')).toBeVisible();
+  });
+
+  test('room pricing uses the office room rate plus bathrooms', async ({ page }) => {
+    // 15 rooms x $125 + 2 x $45 = $1,965/month. 12 months at 5% off = $22,401/year.
+    await fillContractForm(page);
+    await page.locator('#measurementType').selectOption('room_count');
+    await expect(page.getByText('$1,965', { exact: true })).toBeVisible();
+    await expect(page.getByText('$22,401', { exact: true })).toBeVisible();
+    await expect(page.getByText('$131.00/room')).toBeVisible();
+
+    await page.getByRole('button', { name: 'Generate Janitorial Contract' }).click();
+    await expect(page.getByRole('heading', { name: 'Janitorial Contract Summary' })).toBeVisible();
+    await expect(page.getByText('$1,965', { exact: true })).toHaveCount(2);
+    await expect(page.getByText('$22,401', { exact: true })).toHaveCount(2);
+  });
+
   test('real /api/email accepts the page payload (24-month term) and reports email not configured', async ({ page }) => {
     await fillContractForm(page);
     await page.locator('#contractLength').selectOption('24');

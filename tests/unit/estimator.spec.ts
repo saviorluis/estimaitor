@@ -432,6 +432,226 @@ test.describe('Cent-accurate totals (src/lib/utils.ts)', () => {
   });
 });
 
+test.describe('Building shell pricing (src/lib/estimator.ts)', () => {
+  test('final clean uses the fixed $850 base, not square footage or the $0.12 shell rate', () => {
+    const small = calculateEstimate(form({
+      projectType: 'building_shell',
+      cleaningType: 'final',
+      squareFootage: 500,
+      hasVCT: true,
+      vctSquareFootage: 3000,
+      distanceFromOffice: 20,
+    }), NC_TAX);
+    const large = calculateEstimate(form({
+      projectType: 'building_shell',
+      cleaningType: 'final',
+      squareFootage: 20000,
+      distanceFromOffice: 20,
+    }), NC_TAX);
+
+    const base = 850 * 1.1 * 1.2; // fixed shell fee x building-shell project x final
+    const travel = 100;
+    const fees = 99 + 99 + 500; // scheduling + invoicing + complex mobilization
+    const t = totals(base + travel + fees);
+
+    expectMoney(base, 1122);
+    expectMoney(small.basePrice, base);
+    expectMoney(large.basePrice, base);
+    expect(small.vctCost).toBe(0);
+    expect(small.mobilizationFee).toBe(500);
+    expect(large.mobilizationFee).toBe(500);
+    expectMoney(small.travelCost, travel);
+    expectMoney(small.totalBeforeMarkup, t.totalBeforeMarkup);
+    expectMoney(small.markup, t.markup);
+    expectMoney(small.salesTax, t.salesTax);
+    expectMoney(small.totalPrice, 2465.28);
+    expectMoney(small.totalPrice, t.totalPrice);
+    expect(small.estimatedHours).toBe(12); // 10 base hours x 1.2 final time multiplier
+    expect(small.timeToCompleteInDays).toBe(2);
+  });
+
+  test('rough clean uses the 0.8 price multiplier and the 0.7 time multiplier', () => {
+    const e = calculateEstimate(form({
+      projectType: 'building_shell',
+      cleaningType: 'rough',
+      squareFootage: 8000,
+      distanceFromOffice: 20,
+    }), NC_TAX);
+    const base = 850 * 1.1 * 0.8;
+    const t = totals(base + 100 + 99 + 99 + 500);
+
+    expectMoney(base, 748);
+    expectMoney(e.basePrice, base);
+    expectMoney(e.totalPrice, t.totalPrice);
+    expect(e.estimatedHours).toBe(7); // 10 x 0.7 rough time multiplier
+  });
+
+  test('requested windows are added at the full rate and an exterior-only selection does not halve them', () => {
+    const e = calculateEstimate(form({
+      projectType: 'building_shell',
+      cleaningType: 'final',
+      squareFootage: 500,
+      distanceFromOffice: 20,
+      needsWindowCleaning: true,
+      numberOfWindows: 10,
+      windowServiceSides: 'exterior',
+      windowCondition: 'poor',
+    }), NC_TAX);
+    const windows = 10 * 18;
+    const t = totals(1122 + 100 + windows + 99 + 99 + 500);
+
+    expectMoney(windows, 180);
+    expectMoney(e.windowCleaningCost, windows);
+    expectMoney(e.totalBeforeMarkup, t.totalBeforeMarkup);
+    expectMoney(e.totalPrice, t.totalPrice);
+  });
+});
+
+test.describe('Assisted living pricing (src/lib/estimator.ts)', () => {
+  test('final clean prices bed/bath units plus the facility fee, not square footage', () => {
+    const e = calculateEstimate(form({
+      projectType: 'assisted_living',
+      cleaningType: 'final',
+      squareFootage: 12000,
+      numberOfBedBaths: 8,
+      distanceFromOffice: 20,
+    }), NC_TAX);
+    const base = (8 * 150 + 500) * 1.5 * 1.2;
+    const t = totals(base + 100 + 99 + 99 + 500);
+
+    expectMoney(base, 3060);
+    expectMoney(e.basePrice, base);
+    expect(e.vctCost).toBe(0);
+    expect(e.mobilizationFee).toBe(500);
+    expectMoney(e.totalBeforeMarkup, t.totalBeforeMarkup);
+    expectMoney(e.markup, t.markup);
+    expectMoney(e.salesTax, t.salesTax);
+    expectMoney(e.totalPrice, 4953.672);
+    expectMoney(e.totalPrice, t.totalPrice);
+    expect(e.estimatedHours).toBeCloseTo(33.6, 6); // (8 x 2.5 + 8 facility hours) x 1.2
+    expect(e.timeToCompleteInDays).toBe(5);
+  });
+
+  test('window counts are priced at the full rate even when window cleaning is not checked', () => {
+    const e = calculateEstimate(form({
+      projectType: 'assisted_living',
+      cleaningType: 'final',
+      numberOfBedBaths: 8,
+      distanceFromOffice: 20,
+      needsWindowCleaning: false,
+      numberOfWindows: 4,
+      windowServiceSides: 'interior',
+      windowCondition: 'poor',
+    }), NC_TAX);
+    const windows = 4 * 18;
+    const t = totals(3060 + 100 + windows + 99 + 99 + 500);
+
+    expectMoney(e.windowCleaningCost, 72);
+    expectMoney(e.totalBeforeMarkup, t.totalBeforeMarkup);
+    expectMoney(e.totalPrice, t.totalPrice);
+  });
+});
+
+test.describe('Overnight pricing (src/lib/estimator.ts)', () => {
+  test('a day job keeps overnight cost at zero for a large crew and several nights', () => {
+    const day = calculateEstimate(form({
+      stayingOvernight: false,
+      numberOfCleaners: 7,
+      numberOfNights: 3,
+      distanceFromOffice: 60,
+      urgencyLevel: 5,
+    }), NC_TAX);
+    const base = 5000 * 0.18 * 1.2;
+    const travel = 200;
+    const labor = (base + travel) * 1.16;
+    const t = totals(labor + 99 + 99 + 250);
+
+    expect(day.overnightCost).toBe(0);
+    expectMoney(day.totalBeforeMarkup, t.totalBeforeMarkup);
+    expectMoney(day.totalPrice, t.totalPrice);
+  });
+
+  test('two people use one room and no extra vehicle', () => {
+    const e = calculateEstimate(form({
+      stayingOvernight: true,
+      numberOfCleaners: 2,
+      numberOfNights: 2,
+      distanceFromOffice: 20,
+    }), NC_TAX);
+    const hotel = 1 * 180 * 2;
+    const perDiem = 2 * 90 * 2;
+    const overnight = (hotel + perDiem) * 1.05;
+    const t = totals(5000 * 0.18 * 1.2 + 100 + overnight + 99 + 99 + 250);
+
+    expect(hotel).toBe(360);
+    expect(perDiem).toBe(360);
+    expect(overnight).toBe(756);
+    expectMoney(e.overnightCost, overnight);
+    expectMoney(e.totalBeforeMarkup, t.totalBeforeMarkup);
+  });
+
+  test('three people still share the travel already charged and add no extra vehicle', () => {
+    const e = calculateEstimate(form({
+      stayingOvernight: true,
+      numberOfCleaners: 3,
+      numberOfNights: 1,
+      distanceFromOffice: 20,
+    }), NC_TAX);
+    const hotel = 2 * 180;
+    const perDiem = 3 * 90;
+    const overnight = (hotel + perDiem) * 1.05;
+
+    expect(hotel).toBe(360);
+    expect(perDiem).toBe(270);
+    expect(overnight).toBe(661.5);
+    expectMoney(e.overnightCost, overnight);
+  });
+
+  test('four people add one extra vehicle at the same hourly travel fee, then 5% coordination', () => {
+    const e = calculateEstimate(form({
+      stayingOvernight: true,
+      numberOfCleaners: 4,
+      numberOfNights: 2,
+      distanceFromOffice: 20,
+      urgencyLevel: 5,
+    }), NC_TAX);
+    const hotel = 2 * 180 * 2;
+    const perDiem = 4 * 90 * 2;
+    const extraVehicle = 1 * 100;
+    const overnight = (hotel + perDiem + extraVehicle) * 1.05;
+    const labor = (5000 * 0.18 * 1.2 + 100 + overnight) * 1.16;
+    const t = totals(labor + 99 + 99 + 250);
+
+    expect(hotel).toBe(720);
+    expect(perDiem).toBe(720);
+    expect(extraVehicle).toBe(100);
+    expect(overnight).toBe(1617);
+    expectMoney(e.overnightCost, overnight);
+    expectMoney(e.totalBeforeMarkup, t.totalBeforeMarkup);
+    expectMoney(e.totalPrice, t.totalPrice);
+  });
+
+  test('seven people on a 60-mile job add two extra vehicles at the $200 travel fee', () => {
+    const e = calculateEstimate(form({
+      stayingOvernight: true,
+      numberOfCleaners: 7,
+      numberOfNights: 1,
+      distanceFromOffice: 60,
+    }), NC_TAX);
+    const hotel = 4 * 180;
+    const perDiem = 7 * 90;
+    const extraVehicles = 2 * calculateHourlyTravelFee(60);
+    const overnight = (hotel + perDiem + extraVehicles) * 1.05;
+
+    expect(calculateHourlyTravelFee(60)).toBe(200);
+    expect(hotel).toBe(720);
+    expect(perDiem).toBe(630);
+    expect(extraVehicles).toBe(400);
+    expect(overnight).toBe(1837.5);
+    expectMoney(e.overnightCost, overnight);
+  });
+});
+
 test.describe('Project address formatting (src/lib/utils.ts)', () => {
   test('joins street, city, state and ZIP and skips blanks', () => {
     expect(formatProjectAddress(form({ projectStreet: ' 12 Main St ', projectCity: 'High Point', projectState: 'NC', projectZip: '27265' })))
