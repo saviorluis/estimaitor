@@ -2,6 +2,7 @@ import React from 'react';
 import { Document, Page, Text, View, StyleSheet, Font, Image } from '@react-pdf/renderer';
 import { FormData } from '@/lib/types';
 import { isUsableImageSrc } from '@/lib/companySettings';
+import { DocumentAttribution } from './pdf/DocumentAttribution';
 
 // Register fonts
 Font.register({
@@ -288,6 +289,7 @@ function WindowBlankChangeOrder({
 
         <View style={styles.footer}>
           <Text style={{ fontWeight: 'bold' }}>Additional work is not authorized until the customer signs. This change order becomes part of the original agreement only after it is signed.</Text>
+          <DocumentAttribution />
         </View>
       </Page>
     </Document>
@@ -392,6 +394,7 @@ const ChangeOrderPDF: React.FC<ChangeOrderPDFProps> = ({
         {/* Footer */}
         <View style={styles.footer}>
           <Text>This change order becomes part of and is subject to all terms and conditions of the original agreement.</Text>
+          <DocumentAttribution />
         </View>
       </Page>
     </Document>

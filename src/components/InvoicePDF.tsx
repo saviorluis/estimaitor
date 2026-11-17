@@ -11,6 +11,7 @@ import { formatSalesTaxPercent } from '@/lib/salesTax';
 import { getPressureWashingLineTitle, isPressureWashingJob } from '@/lib/pressureWashDocs';
 import type { ProposalDocument } from '@/lib/proposals';
 import { ProposalFactLines, ProposalLineItemRows } from './proposal/ProposalPdfParts';
+import { DocumentAttribution } from './pdf/DocumentAttribution';
 
 // Register fonts
 Font.register({
@@ -535,6 +536,7 @@ const InvoicePDF: React.FC<InvoicePDFProps> = ({
         {/* Footer */}
         <View style={styles.footer}>
           <Text>{companyInfo.name} | {companyInfo.phone} | {companyInfo.email}</Text>
+          <DocumentAttribution />
         </View>
       </Page>
     </Document>

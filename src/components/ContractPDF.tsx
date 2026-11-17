@@ -2,6 +2,7 @@ import React from 'react';
 import { Document, Page, Text, View, StyleSheet, Image } from '@react-pdf/renderer';
 import { ProjectType } from '@/lib/types';
 import { DEFAULT_LOGO_SRC, isUsableImageSrc } from '@/lib/companySettings';
+import { DocumentAttribution } from './pdf/DocumentAttribution';
 
 // Register fonts
 const styles = StyleSheet.create({
@@ -580,6 +581,7 @@ const ContractPDF: React.FC<ContractPDFProps> = ({
           <Text style={{ marginTop: 5 }}>
             This contract is valid upon signature by both parties. All terms and conditions are subject to local laws and regulations.
           </Text>
+          <DocumentAttribution />
         </View>
       </Page>
     </Document>

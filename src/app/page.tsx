@@ -24,6 +24,7 @@ import { pdf } from '@react-pdf/renderer';
 import { useCompanySettings } from '@/contexts/CompanySettingsContext';
 import { darkenHex, DEFAULT_BRAND_COLOR, isValidBrandColor } from '@/lib/companySettings';
 import { RESTORE_NOTICE_KEY } from '@/lib/backup';
+import { DOCUMENT_ATTRIBUTION } from '@/lib/attribution';
 
 // Storage keys for saved data
 const ESTIMATE_STORAGE_KEY = 'estimaitor_estimate_data';
@@ -762,6 +763,7 @@ export default function Home() {
             {settings.homeBase ? ` • Home Base: ${settings.homeBase}` : ''}
           </p>
           <p className="mt-1">Current Mode: <span className="font-semibold">{currentConfig.title}</span></p>
+          <p className="mt-2">{DOCUMENT_ATTRIBUTION}</p>
         </footer>
         {/* Admin Access Logo */}
         <div className="fixed bottom-4 right-4 cursor-pointer hover:opacity-80 transition-opacity">

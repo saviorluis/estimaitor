@@ -6,6 +6,7 @@ import { formatDate, formatCurrency } from '@/lib/utils';
 import { isUsableImageSrc } from '@/lib/companySettings';
 import type { ProposalDocument } from '@/lib/proposals';
 import { ProposalFactLines } from './proposal/ProposalPdfParts';
+import { DocumentAttribution } from './pdf/DocumentAttribution';
 
 // Register fonts
 Font.register({
@@ -161,7 +162,7 @@ const styles = StyleSheet.create({
     color: '#1e40af',
   },
   signatureSection: {
-    marginTop: 30,
+    marginTop: 14,
     flexDirection: 'row',
     justifyContent: 'space-between',
     backgroundColor: '#ffffff',
@@ -477,7 +478,7 @@ const WorkOrderPDFSpanish: React.FC<WorkOrderPDFProps> = ({
         </View>
 
         {/* Signature Section */}
-        <View style={styles.signatureSection}>
+        <View style={styles.signatureSection} wrap={false}>
           <View style={styles.signatureBlock}>
             <Text style={styles.sectionTitle}>Supervisor</Text>
             <View style={styles.signatureLine} />
@@ -502,6 +503,7 @@ const WorkOrderPDFSpanish: React.FC<WorkOrderPDFProps> = ({
         {/* Footer */}
         <View style={styles.footer}>
           <Text>{companyInfo.name} | {companyInfo.phone} | {companyInfo.email}</Text>
+          <DocumentAttribution />
         </View>
       </Page>
     </Document>

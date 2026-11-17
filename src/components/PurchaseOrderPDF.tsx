@@ -7,6 +7,7 @@ import { isUsableImageSrc } from '@/lib/companySettings';
 import { getPressureWashingScopeLines, isPressureWashingJob } from '@/lib/pressureWashDocs';
 import type { ProposalDocument } from '@/lib/proposals';
 import { ProposalFactLines } from './proposal/ProposalPdfParts';
+import { DocumentAttribution } from './pdf/DocumentAttribution';
 
 // Register fonts
 Font.register({
@@ -377,6 +378,7 @@ const PurchaseOrderPDF: React.FC<PurchaseOrderPDFProps> = ({
         {/* Footer */}
         <View style={styles.footer}>
           <Text>{companyInfo.name} | {companyInfo.phone} | {companyInfo.email}</Text>
+          <DocumentAttribution />
         </View>
       </Page>
     </Document>

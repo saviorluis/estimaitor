@@ -17,6 +17,7 @@ import {
 import { formatSalesTaxPercent } from '@/lib/salesTax';
 import type { ProposalDocument } from '@/lib/proposals';
 import { ProposalFactLines, ProposalLineItemRows, ProposalTextSection } from './proposal/ProposalPdfParts';
+import { DocumentAttribution } from './pdf/DocumentAttribution';
 
 // Register fonts
 Font.register({
@@ -1001,6 +1002,7 @@ const QuotePDF: React.FC<QuotePDFProps> = ({
             <Text style={{ fontSize: 9, textAlign: 'center', fontStyle: 'italic', color: '#666666' }}>
               All prices include our standard supplies, equipment, labor, and service fees for professional-grade cleaning.
             </Text>
+            <DocumentAttribution />
           </View>
         </View>
       </Page>
