@@ -5,9 +5,6 @@ import {
   PROJECT_TYPE_MULTIPLIERS, 
   CLEANING_TYPE_MULTIPLIERS,
   CLEANING_TYPE_TIME_MULTIPLIERS,
-  getVCTCostPerSqFt,
-  splitPrincipalAndVctSqFt,
-  VCT_SQFT_PER_HOUR,
   getTravelRate,
   calculateHourlyTravelFee,
   getDriveTimeHours,
@@ -30,6 +27,7 @@ import {
   calculateRoomBasedHours
 } from './constants';
 import { SALES_TAX_RATE } from './salesTax';
+import { getVCTCostPerSqFt, splitPrincipalAndVctSqFt, VCT_SQFT_PER_HOUR } from './vct';
 
 // ===================== CALCULATION CACHE =====================
 
