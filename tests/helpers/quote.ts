@@ -1,4 +1,4 @@
-import { expect, type Download, type Page } from '@playwright/test';
+import { expect, type Dialog, type Download, type Locator, type Page } from '@playwright/test';
 import JSZip from 'jszip';
 import { readFileSync } from 'fs';
 import { extractPdfText, countPdfPages } from './pdfText';
@@ -34,7 +34,7 @@ export function expectValidPdf(entry: ZipEntry) {
   expect(entry.pages, `${entry.name} has pages`).toBeGreaterThan(0);
 }
 
-/** Fresh browser context = empty localStorage = built-in fallback company settings (NC tax). */
+/** Fresh browser context = empty localStorage = empty contractor identity (NC tax default). */
 export async function openEstimator(page: Page) {
   await page.goto('/');
   await page.getByRole('heading', { name: 'Estimate Calculator' }).waitFor();
@@ -50,4 +50,22 @@ export async function downloadPackage(page: Page, buttonName: string | RegExp) {
     page.getByRole('button', { name: buttonName }).click(),
   ]);
   return download;
+}
+
+/**
+ * Click a control that may call window.alert()/confirm() synchronously.
+ * Playwright's click() stalls while a native dialog is open, so dismiss the
+ * dialog before awaiting click completion.
+ */
+export async function clickExpectingDialog(
+  page: Page,
+  target: Locator,
+  options: { timeout?: number } = {}
+): Promise<Dialog> {
+  const dialogPromise = page.waitForEvent('dialog', options.timeout ? { timeout: options.timeout } : undefined);
+  const clickPromise = target.click();
+  const dialog = await dialogPromise;
+  await dialog.dismiss();
+  await clickPromise;
+  return dialog;
 }

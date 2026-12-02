@@ -48,6 +48,8 @@ test.describe('Final Cleaning mode: estimate -> quote -> ZIP package', () => {
 
     expect(quote.text).toContain('POST CONSTRUCTION');
     expect(quote.text).toContain('Sample Office Fitout');
+    expect(quote.text).toContain('Company setup incomplete — add your business information in Settings.');
+    expect(quote.text).not.toContain('Big Brother Property Solutions');
     expect(quote.text).toContain(quoteNumber);
     expect(quote.text).toContain('Final Clean');
     expect(quote.text).toContain('5,000');

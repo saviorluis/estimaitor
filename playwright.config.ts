@@ -35,6 +35,7 @@ export default defineConfig({
     timeout: 180_000,
     env: {
       RESEND_API_KEY: '',
+      RESEND_FROM_EMAIL: '',
     },
   },
 });

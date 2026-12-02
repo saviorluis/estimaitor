@@ -232,7 +232,7 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({ isOpen, onClose }) => {
           {tab === 'documents' && (
             <>
               <p className="text-sm text-gray-600 dark:text-gray-300">
-                Upload your logo and capability statement so quote PDFs no longer use the built-in Big Brother assets.
+                Upload your logo and capability statement for quote PDFs. Logo is optional; without one, documents omit the logo image.
               </p>
               {uploadError && <p className="text-sm text-red-600">{uploadError}</p>}
 
@@ -542,7 +542,7 @@ const SettingsPanel: React.FC<SettingsPanelProps> = ({ isOpen, onClose }) => {
                   }
                 }}
               >
-                Reset to built-in defaults
+                Clear company branding
               </button>
             </>
           )}

@@ -36,7 +36,7 @@ export const useCompanySettings = () => {
 };
 
 export const CompanySettingsProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [settings, setSettings] = useState<CompanySettings>(FALLBACK_COMPANY_SETTINGS);
+  const [settings, setSettings] = useState<CompanySettings>(() => ({ ...FALLBACK_COMPANY_SETTINGS }));
 
   useEffect(() => {
     setSettings(loadCompanySettings());

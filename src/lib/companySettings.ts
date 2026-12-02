@@ -4,8 +4,11 @@ export const COMPANY_SETTINGS_KEY = 'estimaitor_company_settings';
 export const COMPANY_LOGO_KEY = 'estimaitor_company_logo';
 export const COMPANY_CAPABILITY_KEY = 'estimaitor_company_capability';
 export const LEGACY_QUOTE_COMPANY_KEY = 'quoteCompanyInfo';
+/** Legacy asset path kept on disk; do not use as an automatic contractor logo fallback. */
 export const DEFAULT_LOGO_SRC = '/assets/logo.png';
 export const DEFAULT_BRAND_COLOR = '#4f46e5';
+export const COMPANY_SETUP_INCOMPLETE_MESSAGE =
+  'Company setup incomplete — add your business information in Settings.';
 
 export const BRAND_COLOR_PRESETS = [
   { name: 'Indigo', value: '#4f46e5' },
@@ -54,18 +57,14 @@ export const EMPTY_COMPANY_SETTINGS: CompanySettings = {
   brandColor: DEFAULT_BRAND_COLOR,
 };
 
-/** Built-in defaults so the existing BBPS workflow still works until settings are filled. */
+/**
+ * Defaults when nothing is saved. Contractor identity fields stay empty so a fresh
+ * browser never presents a prior company's branding. Product defaults (app name,
+ * quote prefix, NC tax state, brand color) come from EMPTY_COMPANY_SETTINGS.
+ * Already-saved localStorage values (including historical BBPS saves) are left as-is.
+ */
 export const FALLBACK_COMPANY_SETTINGS: CompanySettings = {
   ...EMPTY_COMPANY_SETTINGS,
-  name: 'Big Brother Property Solutions',
-  address: '1200 Eastchester Dr.',
-  city: 'High Point',
-  state: 'NC',
-  zip: '27265',
-  phone: '(336) 624-7442',
-  email: 'bids@bigbroprops.com',
-  website: 'www.bigbrotherpropertysolutions.com',
-  homeBase: 'High Point, NC',
 };
 
 export interface DocumentCompanyInfo {
@@ -128,8 +127,31 @@ export function normalizeCompanySettings(raw: Partial<CompanySettings>): Company
   return merged;
 }
 
+/** Uploaded logo only. Empty string when none — never inject `/assets/logo.png`. */
 export function getLogoSrc(settings: CompanySettings): string {
-  return isUsableImageSrc(settings.logoDataUrl) ? settings.logoDataUrl : DEFAULT_LOGO_SRC;
+  return isUsableImageSrc(settings.logoDataUrl) ? settings.logoDataUrl : '';
+}
+
+/** Name for PDFs/previews: real contractor name, or the exact incomplete-setup message. */
+export function companyDisplayName(name?: string): string {
+  const trimmed = (name || '').trim();
+  return trimmed || COMPANY_SETUP_INCOMPLETE_MESSAGE;
+}
+
+/**
+ * Required before sending customer-facing contracts.
+ * Logo is optional. Address needs a street line and a formable city line (NC default state counts).
+ */
+export function isCompanyIdentityComplete(
+  settings: Pick<CompanySettings, 'name' | 'address' | 'city' | 'state' | 'zip' | 'phone' | 'email'>
+): boolean {
+  return Boolean(
+    settings.name.trim() &&
+      settings.address.trim() &&
+      formatCompanyCityLine(settings).trim() &&
+      settings.phone.trim() &&
+      settings.email.trim()
+  );
 }
 
 export function toDocumentCompanyInfo(settings: CompanySettings): DocumentCompanyInfo {

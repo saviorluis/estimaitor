@@ -1,7 +1,7 @@
 import { test, expect, type APIRequestContext } from '@playwright/test';
 
-// Tests run with RESEND_API_KEY='' (see playwright.config.ts): a payload that passes every
-// check gets 503 "not configured", so nothing is ever sent.
+// Tests run with RESEND_API_KEY='' and RESEND_FROM_EMAIL='' (see playwright.config.ts):
+// a payload that passes every check gets 503 "not configured", so nothing is ever sent.
 
 const PDF_B64 = Buffer.from('%PDF-1.4\n% sample contract\n%%EOF\n').toString('base64');
 
@@ -15,6 +15,8 @@ function validPayload(overrides: Record<string, unknown> = {}) {
       monthlyRate: 4340,
       contractTerm: 12,
       companyName: 'Sample Cleaning Co',
+      companyAddress: '100 Example Way',
+      companyCityLine: 'Greensboro, NC 27401',
       companyPhone: '(336) 555-0199',
       companyEmail: 'bids@example.com',
       pdfAttachment: { filename: 'Sample_Office_Park_Contract.pdf', content: PDF_B64 },
@@ -69,6 +71,8 @@ test.describe('/api/email hardening', () => {
     ['negative rate', { monthlyRate: -1 }, 'Invalid monthly rate'],
     ['unsupported term', { contractTerm: 18 }, 'Invalid contract term'],
     ['missing company', { companyName: '' }, 'Invalid company name'],
+    ['missing company address', { companyAddress: '' }, 'Invalid company address'],
+    ['missing company city', { companyCityLine: '' }, 'Invalid company city'],
     ['bad company email', { companyEmail: 'not-an-email' }, 'Invalid company email'],
     ['no attachment', { pdfAttachment: undefined }, 'Missing contract PDF'],
     ['path in filename', { pdfAttachment: { filename: '../x.pdf', content: PDF_B64 } }, 'Invalid attachment filename'],

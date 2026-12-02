@@ -1,7 +1,7 @@
 import React from 'react';
 import { Document, Page, Text, View, StyleSheet, Image } from '@react-pdf/renderer';
 import { ProjectType } from '@/lib/types';
-import { DEFAULT_LOGO_SRC, isUsableImageSrc } from '@/lib/companySettings';
+import { companyDisplayName, isUsableImageSrc } from '@/lib/companySettings';
 import { DocumentAttribution } from './pdf/DocumentAttribution';
 
 // Register fonts
@@ -288,7 +288,8 @@ const ContractPDF: React.FC<ContractPDFProps> = ({
   companyInfo,
   contractNumber
 }) => {
-  const logoSrc = isUsableImageSrc(companyInfo.logoSrc) ? companyInfo.logoSrc : DEFAULT_LOGO_SRC;
+  const logoSrc = isUsableImageSrc(companyInfo.logoSrc) ? companyInfo.logoSrc : '';
+  const displayName = companyDisplayName(companyInfo.name);
   const contractDate = new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
   const endDate = new Date(formData.startDate);
   endDate.setMonth(endDate.getMonth() + contractData.contractTerms.length);
@@ -299,7 +300,7 @@ const ContractPDF: React.FC<ContractPDFProps> = ({
       {/* Cover Page */}
       <Page size="LETTER" style={styles.page}>
         <View style={styles.header}>
-          <Image src={logoSrc} style={styles.logo} />
+          {logoSrc ? <Image src={logoSrc} style={styles.logo} /> : null}
           <Text style={styles.title}>JANITORIAL SERVICE CONTRACT</Text>
           <Text style={styles.subtitle}>Professional Cleaning Services Agreement</Text>
         </View>
@@ -323,7 +324,7 @@ const ContractPDF: React.FC<ContractPDFProps> = ({
         </View>
 
         <View style={{ position: 'absolute', bottom: 40, left: 0, right: 0 }}>
-          <Text style={styles.companyName}>{companyInfo.name}</Text>
+          <Text style={styles.companyName}>{displayName}</Text>
           <Text style={styles.companyDetails}>{companyInfo.phone} | {companyInfo.email}</Text>
           <Text style={styles.companyDetails}>{companyInfo.address}, {companyInfo.city}</Text>
           <Text style={styles.companyDetails}>{companyInfo.website}</Text>
@@ -351,7 +352,7 @@ const ContractPDF: React.FC<ContractPDFProps> = ({
           <View style={styles.infoGrid}>
             <View style={styles.infoColumn}>
               <Text style={styles.infoLabel}>Service Provider:</Text>
-              <Text style={styles.infoValue}>{companyInfo.name}</Text>
+              <Text style={styles.infoValue}>{displayName}</Text>
               <Text style={styles.infoValue}>{companyInfo.address}</Text>
               <Text style={styles.infoValue}>{companyInfo.city}</Text>
               <Text style={styles.infoValue}>Phone: {companyInfo.phone}</Text>
@@ -576,7 +577,7 @@ const ContractPDF: React.FC<ContractPDFProps> = ({
         {/* Footer */}
         <View style={styles.footer}>
           <Text>
-            {companyInfo.name} | {companyInfo.phone} | {companyInfo.email} | {companyInfo.website}
+            {displayName} | {companyInfo.phone} | {companyInfo.email} | {companyInfo.website}
           </Text>
           <Text style={{ marginTop: 5 }}>
             This contract is valid upon signature by both parties. All terms and conditions are subject to local laws and regulations.

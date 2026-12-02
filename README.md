@@ -82,11 +82,14 @@ yarn install
 ```
 
 3. (Optional) Set up email
-   To send janitorial contracts by email, create a `.env.local` file with a Resend API key:
+   To send janitorial contracts by email, create a `.env.local` file with a Resend API key and a From mailbox on a domain verified in that Resend account:
 
 ```
 RESEND_API_KEY=your_resend_api_key_here
+RESEND_FROM_EMAIL=noreply@your-verified-domain.example
 ```
+
+   Contract email will not send until both variables are set, the From domain is verified in Resend, and Company Settings include business name, street address, phone, and email. Logo upload is optional. Do not commit real API keys or production From addresses.
 
 4. Start the development server
 

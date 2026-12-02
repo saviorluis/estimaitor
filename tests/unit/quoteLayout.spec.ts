@@ -64,12 +64,12 @@ async function renderQuote(formData: FormData, proposal: ProposalDocument, notes
     formData,
     preTaxSubtotal: proposal.amounts.subtotal,
     companyInfo: {
-      name: 'Big Brother Property Solutions',
-      address: '1200 Eastchester Dr.',
+      name: 'North Glass Clean',
+      address: '10 Glass St',
       city: 'High Point, NC 27265',
-      phone: '(336) 624-7442',
-      email: 'bids@bigbroprops.com',
-      website: 'www.bigbrotherpropertysolutions.com',
+      phone: '(336) 555-0199',
+      email: 'office@northglass.example',
+      website: 'northglass.example',
       logoSrc: LOGO_SRC,
     },
     clientInfo: {

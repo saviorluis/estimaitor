@@ -82,6 +82,12 @@ function validateContract(data: unknown): { value: ContractEmailData } | { error
   const companyName = text(d.companyName, 150);
   if (!companyName) return { error: 'Invalid company name' };
 
+  const companyAddress = text(d.companyAddress, 200);
+  if (!companyAddress) return { error: 'Invalid company address' };
+
+  const companyCityLine = text(d.companyCityLine, 200);
+  if (!companyCityLine) return { error: 'Invalid company city' };
+
   const companyPhone = text(d.companyPhone, 40);
   if (!companyPhone) return { error: 'Invalid company phone' };
 
@@ -108,6 +114,8 @@ function validateContract(data: unknown): { value: ContractEmailData } | { error
       monthlyRate,
       contractTerm,
       companyName,
+      companyAddress,
+      companyCityLine,
       companyPhone,
       companyEmail,
       pdfAttachment: { filename, content },

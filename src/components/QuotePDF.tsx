@@ -7,7 +7,7 @@ import {
   getCapabilityStatementImage,
   getQuoteDocumentAmounts
 } from '@/lib/utils';
-import { isUsableImageSrc } from '@/lib/companySettings';
+import { companyDisplayName, isUsableImageSrc } from '@/lib/companySettings';
 import { PROJECT_SCOPES, PRESSURE_WASHING_RATES, PRESSURE_WASHING_PAYMENT_TERMS, SCOPE_OF_WORK, splitPrincipalAndVctSqFt } from '@/lib/constants';
 import {
   getPressureWashingLineTitle,
@@ -539,7 +539,8 @@ const QuotePDF: React.FC<QuotePDFProps> = ({
   preTaxSubtotal,
   proposal
 }) => {
-  const logoSrc = isUsableImageSrc(companyInfo.logoSrc) ? companyInfo.logoSrc : '/assets/logo.png';
+  const logoSrc = isUsableImageSrc(companyInfo.logoSrc) ? companyInfo.logoSrc : '';
+  const displayName = companyDisplayName(companyInfo.name);
   const capabilitySrc = isUsableImageSrc(companyInfo.capabilityStatementSrc)
     ? companyInfo.capabilityStatementSrc
     : getCapabilityStatementImage(formData.projectType, formData.squareFootage);
@@ -565,10 +566,12 @@ const QuotePDF: React.FC<QuotePDFProps> = ({
     <Document>
       <Page size="LETTER" style={styles.page}>
         <View style={{ flex: 1, padding: 40 }}>
-          {/* Logo */}
-          <View style={{ alignItems: 'center', marginBottom: 30 }}>
-            <Image src={logoSrc} style={{ width: 120, height: 120 }} />
-          </View>
+          {/* Logo (optional — no default contractor asset) */}
+          {logoSrc ? (
+            <View style={{ alignItems: 'center', marginBottom: 30 }}>
+              <Image src={logoSrc} style={{ width: 120, height: 120 }} />
+            </View>
+          ) : null}
           
           {/* Title */}
           <Text style={{ fontSize: 24, fontWeight: 'bold', textAlign: 'center', marginBottom: 20, color: '#2563eb' }}>
@@ -604,7 +607,7 @@ const QuotePDF: React.FC<QuotePDFProps> = ({
           {/* Company Info at Bottom */}
           <View style={{ position: 'absolute', bottom: 40, left: 0, right: 0 }}>
             <Text style={{ fontSize: 18, fontWeight: 'bold', textAlign: 'center', marginBottom: 5 }}>
-            {companyInfo.name}
+            {displayName}
           </Text>
             <Text style={{ fontSize: 12, textAlign: 'center', marginBottom: 3 }}>
             {companyInfo.phone} | {companyInfo.email}
@@ -632,9 +635,9 @@ const QuotePDF: React.FC<QuotePDFProps> = ({
         <View style={styles.header}>
           <View style={styles.leftSide}>
             <View style={styles.logoAndCompany}>
-              <Image src={logoSrc} style={[styles.logo, { width: 120, height: 120 }]} />
-              <View style={{ marginLeft: 15 }}>
-                <Text style={styles.companyName}>{companyInfo.name}</Text>
+              {logoSrc ? <Image src={logoSrc} style={[styles.logo, { width: 120, height: 120 }]} /> : null}
+              <View style={{ marginLeft: logoSrc ? 15 : 0 }}>
+                <Text style={styles.companyName}>{displayName}</Text>
                 <Text style={styles.companyDetails}>{companyInfo.address}</Text>
                 <Text style={styles.companyDetails}>{companyInfo.city}</Text>
                 <Text style={styles.companyDetails}>Phone: {companyInfo.phone}</Text>
@@ -997,7 +1000,7 @@ const QuotePDF: React.FC<QuotePDFProps> = ({
 
           <View style={{ marginTop: 16, alignItems: 'center' }}>
             <Text style={{ fontSize: 10, textAlign: 'center', marginBottom: 5 }}>
-              Thank you for your business! | {companyInfo.name} | {companyInfo.phone} | {companyInfo.email}
+              Thank you for your business! | {displayName} | {companyInfo.phone} | {companyInfo.email}
             </Text>
             <Text style={{ fontSize: 9, textAlign: 'center', fontStyle: 'italic', color: '#666666' }}>
               All prices include our standard supplies, equipment, labor, and service fees for professional-grade cleaning.

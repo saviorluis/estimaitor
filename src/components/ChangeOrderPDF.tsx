@@ -1,7 +1,7 @@
 import React from 'react';
 import { Document, Page, Text, View, StyleSheet, Font, Image } from '@react-pdf/renderer';
 import { FormData } from '@/lib/types';
-import { isUsableImageSrc } from '@/lib/companySettings';
+import { companyDisplayName, isUsableImageSrc } from '@/lib/companySettings';
 import { DocumentAttribution } from './pdf/DocumentAttribution';
 
 // Register fonts
@@ -218,10 +218,10 @@ function WindowBlankChangeOrder({
           <View style={styles.companyInfo}>
             <View style={styles.companyHeader}>
               <View style={styles.logoContainer}>
-                <Image src={isUsableImageSrc(companyInfo.logoSrc) ? companyInfo.logoSrc : '/assets/logo.png'} style={styles.logo} />
+                {isUsableImageSrc(companyInfo.logoSrc) ? <Image src={companyInfo.logoSrc} style={styles.logo} /> : null}
               </View>
             </View>
-            <Text style={styles.companyName}>{companyInfo.name}</Text>
+            <Text style={styles.companyName}>{companyDisplayName(companyInfo.name)}</Text>
             <Text style={styles.companyDetails}>{companyInfo.address}</Text>
             <Text style={styles.companyDetails}>{companyInfo.city}</Text>
             <Text style={styles.companyDetails}>Phone: {companyInfo.phone}</Text>
@@ -320,10 +320,10 @@ const ChangeOrderPDF: React.FC<ChangeOrderPDFProps> = ({
           <View style={styles.companyInfo}>
             <View style={styles.companyHeader}>
               <View style={styles.logoContainer}>
-                <Image src={isUsableImageSrc(companyInfo.logoSrc) ? companyInfo.logoSrc : '/assets/logo.png'} style={styles.logo} />
+                {isUsableImageSrc(companyInfo.logoSrc) ? <Image src={companyInfo.logoSrc} style={styles.logo} /> : null}
               </View>
             </View>
-            <Text style={styles.companyName}>{companyInfo.name}</Text>
+            <Text style={styles.companyName}>{companyDisplayName(companyInfo.name)}</Text>
             <Text style={styles.companyDetails}>{companyInfo.address}</Text>
             <Text style={styles.companyDetails}>{companyInfo.city}</Text>
             <Text style={styles.companyDetails}>Phone: {companyInfo.phone}</Text>

@@ -3,7 +3,7 @@ import { Document, Page, Text, View, StyleSheet, Font, Image } from '@react-pdf/
 import { EstimateData, FormData } from '@/lib/types';
 import { SCOPE_OF_WORK, splitPrincipalAndVctSqFt } from '@/lib/constants';
 import { formatDate, formatCurrency, getProjectTypeDisplay } from '@/lib/utils';
-import { isUsableImageSrc } from '@/lib/companySettings';
+import { companyDisplayName, isUsableImageSrc } from '@/lib/companySettings';
 import { getPressureWashingScopeLines, isPressureWashingJob } from '@/lib/pressureWashDocs';
 import type { ProposalDocument } from '@/lib/proposals';
 import { ProposalFactLines } from './proposal/ProposalPdfParts';
@@ -261,7 +261,8 @@ const WorkOrderPDF: React.FC<WorkOrderPDFProps> = ({
   proposal,
 }) => {
   const crew = proposal?.crew.en;
-  const logoPath = isUsableImageSrc(companyInfo.logoSrc) ? companyInfo.logoSrc : '/assets/logo.png';
+  const logoPath = isUsableImageSrc(companyInfo.logoSrc) ? companyInfo.logoSrc : '';
+  const displayName = companyDisplayName(companyInfo.name);
 
   // Early return for undefined data
   if (!estimateData || !formData) {
@@ -312,10 +313,10 @@ const WorkOrderPDF: React.FC<WorkOrderPDFProps> = ({
           <View style={styles.companyInfo}>
             <View style={styles.companyHeader}>
               <View style={styles.logoContainer}>
-                <Image src={logoPath} style={styles.logo} />
+                {logoPath ? <Image src={logoPath} style={styles.logo} /> : null}
               </View>
               <View>
-                <Text style={styles.companyName}>{companyInfo.name}</Text>
+                <Text style={styles.companyName}>{displayName}</Text>
                 <Text style={styles.companyDetails}>{companyInfo.address}</Text>
                 <Text style={styles.companyDetails}>{companyInfo.city}</Text>
                 <Text style={styles.companyDetails}>Phone: {companyInfo.phone}</Text>
@@ -530,7 +531,7 @@ const WorkOrderPDF: React.FC<WorkOrderPDFProps> = ({
 
         {/* Footer */}
         <View style={styles.footer}>
-          <Text>{companyInfo.name} | {companyInfo.phone} | {companyInfo.email}</Text>
+          <Text>{displayName} | {companyInfo.phone} | {companyInfo.email}</Text>
           <DocumentAttribution />
         </View>
       </Page>

@@ -13,6 +13,8 @@ export interface ContractEmailData {
   monthlyRate: number;
   contractTerm: number;
   companyName: string;
+  companyAddress: string;
+  companyCityLine: string;
   companyPhone: string;
   companyEmail: string;
   pdfAttachment: {
@@ -24,18 +26,21 @@ export interface ContractEmailData {
 export type SendResult = { success: boolean; messageId?: string; error?: string };
 
 /**
- * The only sending mailbox this app is set up to use. Resend accepts a From
- * address only after that domain is verified on the API key's account.
- * Company Settings can name any business, so the customer domain is not a
- * safe From address. It is used as the display name and Reply-To instead.
+ * From mailbox must be set in env and verified on the Resend account for RESEND_API_KEY.
+ * Company Settings supply display name and Reply-To — not a safe From domain.
  */
-const FROM_MAILBOX = 'noreply@bigbropros.com';
 const REPLY_EMAIL_RE = /^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+$/;
 
-function fromHeader(companyName: string): string {
+function configuredFromMailbox(): string | undefined {
+  const value = (process.env.RESEND_FROM_EMAIL || '').replace(/[\r\n]/g, '').trim();
+  if (!value || value.length > 254 || /[\s<>"]/.test(value) || !REPLY_EMAIL_RE.test(value)) return undefined;
+  return value;
+}
+
+function fromHeader(companyName: string, mailbox: string): string {
   const display = companyName.replace(/[\r\n<>"]/g, '').trim() || 'EstimAItor';
   const quoted = /[",]/.test(display) ? `"${display}"` : display;
-  return `${quoted} <${FROM_MAILBOX}>`;
+  return `${quoted} <${mailbox}>`;
 }
 
 function replyAddress(email: string): string | undefined {
@@ -48,13 +53,17 @@ function replyAddress(email: string): string | undefined {
 export function contractEmailDelivery(data: Pick<ContractEmailData, 'companyName' | 'companyEmail'>): {
   from: string;
   replyTo?: string;
-} {
+} | { error: string } {
+  const mailbox = configuredFromMailbox();
+  if (!mailbox) return { error: 'Email is not configured' };
   const replyTo = replyAddress(data.companyEmail);
-  return replyTo ? { from: fromHeader(data.companyName), replyTo } : { from: fromHeader(data.companyName) };
+  return replyTo
+    ? { from: fromHeader(data.companyName, mailbox), replyTo }
+    : { from: fromHeader(data.companyName, mailbox) };
 }
 
 export function isEmailConfigured(): boolean {
-  return Boolean(process.env.RESEND_API_KEY);
+  return Boolean(process.env.RESEND_API_KEY?.trim() && configuredFromMailbox());
 }
 
 function escapeHtml(value: string): string {
@@ -73,6 +82,9 @@ export async function sendContractEmail(data: ContractEmailData): Promise<SendRe
   try {
     const resend = new Resend(process.env.RESEND_API_KEY);
     const delivery = contractEmailDelivery(data);
+    if ('error' in delivery) {
+      return { success: false, error: delivery.error };
+    }
     const { data: result, error } = await resend.emails.send({
       from: delivery.from,
       ...(delivery.replyTo ? { replyTo: delivery.replyTo } : {}),

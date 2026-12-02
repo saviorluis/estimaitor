@@ -33,7 +33,7 @@ import {
   PRESSURE_WASHING_QUOTE_TERMS,
 } from '@/lib/pressureWashDocs';
 import { useCompanySettings } from '@/contexts/CompanySettingsContext';
-import { getLogoSrc } from '@/lib/companySettings';
+import { COMPANY_SETUP_INCOMPLETE_MESSAGE, getLogoSrc, isUsableImageSrc } from '@/lib/companySettings';
 import {
   buildProposal,
   formatProposalTerms,
@@ -43,6 +43,13 @@ import {
 import ProposalSummary from './proposal/ProposalSummary';
 
 const CompanyLogo = ({ src, className = "" }: { src: string; className?: string }) => {
+  if (!isUsableImageSrc(src)) {
+    return (
+      <div className={`flex items-center justify-center text-center text-xs text-gray-400 px-2 ${className}`}>
+        No logo uploaded
+      </div>
+    );
+  }
   return (
     <div className={`flex items-center justify-center ${className}`}>
       <img 
@@ -714,7 +721,9 @@ const QuoteTemplate: React.FC<QuoteTemplateProps> = ({ estimateData, formData })
             <div className="grid grid-cols-2 gap-4 p-4 bg-gray-50 dark:bg-slate-800 rounded-lg w-full">
               <div>
                 <p className="text-sm font-medium text-gray-700 dark:text-gray-300">Company Name:</p>
-                <p className="font-semibold text-gray-900 dark:text-gray-100">{companyInfo.name}</p>
+                <p className="font-semibold text-gray-900 dark:text-gray-100">
+                  {companyInfo.name.trim() || COMPANY_SETUP_INCOMPLETE_MESSAGE}
+                </p>
               </div>
               <div>
                 <p className="text-sm font-medium text-gray-700 dark:text-gray-300">Phone:</p>

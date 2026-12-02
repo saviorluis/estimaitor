@@ -22,7 +22,13 @@ import {
 } from '@/lib/proposals';
 import { pdf } from '@react-pdf/renderer';
 import { useCompanySettings } from '@/contexts/CompanySettingsContext';
-import { darkenHex, DEFAULT_BRAND_COLOR, isValidBrandColor } from '@/lib/companySettings';
+import {
+  darkenHex,
+  DEFAULT_BRAND_COLOR,
+  formatCompanyCityLine,
+  isCompanyIdentityComplete,
+  isValidBrandColor,
+} from '@/lib/companySettings';
 import { RESTORE_NOTICE_KEY } from '@/lib/backup';
 import { DOCUMENT_ATTRIBUTION } from '@/lib/attribution';
 
@@ -608,6 +614,13 @@ export default function Home() {
                     <button
                       onClick={async () => {
                         try {
+                          if (!isCompanyIdentityComplete(settings)) {
+                            alert(
+                              'Company setup incomplete — add your business name, address, phone, and email in Settings before emailing a contract.'
+                            );
+                            return;
+                          }
+
                           const contractNumber = `CONTRACT-${new Date().getFullYear()}-${Date.now().toString().slice(-6)}`;
                           
                           const blob = await pdf(
@@ -638,6 +651,8 @@ export default function Home() {
                                   monthlyRate: contractData.monthlyRate,
                                   contractTerm: contractData.contractTerms.length,
                                   companyName: contractCompanyInfo.name,
+                                  companyAddress: settings.address.trim(),
+                                  companyCityLine: formatCompanyCityLine(settings).trim(),
                                   companyPhone: contractCompanyInfo.phone,
                                   companyEmail: contractCompanyInfo.email,
                                   pdfAttachment: {

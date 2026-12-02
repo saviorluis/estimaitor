@@ -5,7 +5,7 @@ import {
   formatCurrency,
   getQuoteDocumentAmounts
 } from '@/lib/utils';
-import { isUsableImageSrc } from '@/lib/companySettings';
+import { companyDisplayName, isUsableImageSrc } from '@/lib/companySettings';
 import { SCOPE_OF_WORK } from '@/lib/constants';
 import { formatSalesTaxPercent } from '@/lib/salesTax';
 import { getPressureWashingLineTitle, isPressureWashingJob } from '@/lib/pressureWashDocs';
@@ -300,7 +300,8 @@ const InvoicePDF: React.FC<InvoicePDFProps> = ({
     clientInfo?.phone ? `Phone: ${clientInfo.phone}` : '',
     clientInfo?.email ? `Email: ${clientInfo.email}` : '',
   ].filter((line): line is string => Boolean(line && line.trim()));
-  const logoPath = isUsableImageSrc(companyInfo.logoSrc) ? companyInfo.logoSrc : '/assets/logo.png';
+  const logoPath = isUsableImageSrc(companyInfo.logoSrc) ? companyInfo.logoSrc : '';
+  const displayName = companyDisplayName(companyInfo.name);
   const legacyAmounts = getQuoteDocumentAmounts(formData, estimateData, preTaxSubtotal);
   const { windowQuoteShare, subtotalForPrimaryService, truckStopSplit } = legacyAmounts;
   const { subtotal, taxRate, salesTax, finalTotal } = proposal?.amounts
@@ -350,10 +351,10 @@ const InvoicePDF: React.FC<InvoicePDFProps> = ({
           <View style={styles.companyInfo}>
             <View style={styles.companyHeader}>
               <View style={styles.logoContainer}>
-                <Image src={logoPath} style={styles.logo} />
+                {logoPath ? <Image src={logoPath} style={styles.logo} /> : null}
               </View>
               <View>
-                <Text style={styles.companyName}>{companyInfo.name}</Text>
+                <Text style={styles.companyName}>{displayName}</Text>
                 <Text style={styles.companyDetails}>{companyInfo.address}</Text>
                 <Text style={styles.companyDetails}>{companyInfo.city}</Text>
                 <Text style={styles.companyDetails}>Phone: {companyInfo.phone}</Text>
@@ -514,7 +515,7 @@ const InvoicePDF: React.FC<InvoicePDFProps> = ({
               borderColor: '#E2E8F0',
             }}>
               <Text style={{ fontSize: 12, fontWeight: 'bold', color: '#1e40af', marginBottom: 4 }}>Payment Information</Text>
-              <Text style={{ fontSize: 10 }}>Please make checks payable to: {companyInfo.name}</Text>
+              <Text style={{ fontSize: 10 }}>Please make checks payable to: {displayName}</Text>
               <Text style={{ fontSize: 10, marginTop: 2 }}>{companyInfo.address}, {companyInfo.city}</Text>
               <Text style={{ fontSize: 10, marginTop: 2 }}>Questions: {companyInfo.email} · {companyInfo.phone}</Text>
               <Text style={{ fontSize: 12, fontWeight: 'bold', color: '#1e40af', marginTop: 8, marginBottom: 3 }}>Payment Terms</Text>
@@ -535,7 +536,7 @@ const InvoicePDF: React.FC<InvoicePDFProps> = ({
 
         {/* Footer */}
         <View style={styles.footer}>
-          <Text>{companyInfo.name} | {companyInfo.phone} | {companyInfo.email}</Text>
+          <Text>{displayName} | {companyInfo.phone} | {companyInfo.email}</Text>
           <DocumentAttribution />
         </View>
       </Page>
