@@ -17,9 +17,10 @@ export const SEGMENTS: { id: ProspectSegment; label: string }[] = [
   { id: 'commercial', label: 'Commercial' },
   { id: 'residential', label: 'Residential' },
   { id: 'construction', label: 'Construction' },
+  { id: 'unclassified', label: 'Unclassified' },
 ];
 
-/** Construction projects get their own tab; existing buildings are grouped by category. */
+/** Construction and unclassified get their own tabs; existing sample buildings are grouped by category. */
 export function getSegment(prospect: AnyProspect): Exclude<ProspectSegment, 'all'> {
   if (prospect.kind === 'manual') return prospect.propertyType;
   return prospect.kind === 'construction' ? 'construction' : prospect.category;
@@ -55,9 +56,12 @@ function searchableText(prospect: AnyProspect): string {
   if (prospect.kind === 'manual') {
     parts.push(
       prospect.propertyType,
+      prospect.researchProjectType || '',
       PROSPECT_STATUS_LABELS[prospect.status],
       prospect.internalNotes || '',
-      prospect.source.note || ''
+      prospect.source.note || '',
+      prospect.importMeta?.recordId || '',
+      prospect.importMeta?.propertyId || ''
     );
   } else if (prospect.kind === 'property') {
     parts.push(prospect.buildingType.value);
@@ -126,7 +130,13 @@ export function countBySegment(
   savedProspectIds: ReadonlySet<string> = new Set(),
   today?: string
 ): Record<ProspectSegment, number> {
-  const counts: Record<ProspectSegment, number> = { all: 0, commercial: 0, residential: 0, construction: 0 };
+  const counts: Record<ProspectSegment, number> = {
+    all: 0,
+    commercial: 0,
+    residential: 0,
+    construction: 0,
+    unclassified: 0,
+  };
   for (const p of filterProspects(prospects, { ...filter, segment: 'all' }, savedProspectIds, today)) {
     counts.all++;
     counts[getSegment(p)]++;

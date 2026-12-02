@@ -116,7 +116,9 @@ test.describe('Prospect filters (src/lib/prospects/filters.ts)', () => {
 
     const counts = countBySegment(SAMPLE_PROSPECTS, { query: 'greensboro', savedOnly: false });
     expect(counts.construction).toBe(3);
-    expect(counts.all).toBe(counts.commercial + counts.residential + counts.construction);
+    expect(counts.all).toBe(
+      counts.commercial + counts.residential + counts.construction + counts.unclassified
+    );
     expect(counts.all).toBe(filterProspects(SAMPLE_PROSPECTS, { query: 'greensboro', segment: 'all', savedOnly: false }).length);
   });
 

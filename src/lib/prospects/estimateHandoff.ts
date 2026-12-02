@@ -63,6 +63,17 @@ export function customerTypeFromProspect(prospect: ManualProspect): WindowCustom
     : undefined;
 }
 
+/**
+ * Unclassified prospects must be classified before Make Quote. Never invent commercial/residential.
+ * Construction is allowed through (customer type stays unset until chosen on the estimator).
+ */
+export function quoteHandoffBlockReason(prospect: ManualProspect): string | null {
+  if (prospect.propertyType === 'unclassified') {
+    return 'Classify this prospect as residential, commercial, or construction before starting a quote. Unclassified cannot invent a customer type.';
+  }
+  return null;
+}
+
 /** Only an explicit saved split is usable. A single research total is not a split. */
 export function windowSplitFromProspect(prospect: ManualProspect): WindowCountSplit | undefined {
   if (
@@ -80,6 +91,10 @@ export function windowSplitFromProspect(prospect: ManualProspect): WindowCountSp
 }
 
 export function buildDraftEstimateHandoff(prospect: ManualProspect, now: Date = new Date()): DraftEstimateHandoff {
+  const blocked = quoteHandoffBlockReason(prospect);
+  if (blocked) {
+    throw new Error(blocked);
+  }
   const handoff: DraftEstimateHandoff = {
     version: SCHEMA_VERSION,
     createdAt: now.toISOString(),

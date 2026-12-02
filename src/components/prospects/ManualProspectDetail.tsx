@@ -1,7 +1,8 @@
 'use client';
 
 import { forwardRef, useEffect, useState, type ReactNode } from 'react';
-import { ArrowLeft, Building2, Calculator, ExternalLink, HardHat, Home, MapPin, MapPinPlus, Pencil, Trash2 } from 'lucide-react';
+import { ArrowLeft, Building2, Calculator, CircleHelp, ExternalLink, HardHat, Home, MapPin, MapPinPlus, Pencil, Trash2 } from 'lucide-react';
+import { quoteHandoffBlockReason } from '@/lib/prospects/estimateHandoff';
 import { getSegment, prospectName } from '@/lib/prospects/filters';
 import { hasValidCoordinates } from '@/lib/prospects/insights';
 import type { StatusChange } from '@/lib/prospects/manualUpdates';
@@ -17,7 +18,7 @@ import type { StatusChangeResult } from './useManualProspects';
 import FactBadge from './FactBadge';
 import { TONE_LABELS, TONE_PILL, formatIsoDate, formatNumber } from './styles';
 
-const TONE_ICON = { commercial: Building2, residential: Home, construction: HardHat };
+const TONE_ICON = { commercial: Building2, residential: Home, construction: HardHat, unclassified: CircleHelp };
 const DT = 'text-xs font-medium uppercase tracking-wide text-slate-600 dark:text-slate-300';
 const META = 'mt-0.5 text-xs text-slate-600 dark:text-slate-300';
 const BUTTON =
@@ -111,6 +112,7 @@ const ManualProspectDetail = forwardRef<HTMLHeadingElement, ManualProspectDetail
   const Icon = TONE_ICON[tone];
   const verifiedCount = prospect.countConfidence === 'verified';
   const unverified = <p className={META}>Entered manually · not verified</p>;
+  const quoteBlockReason = quoteHandoffBlockReason(prospect);
 
   const remove = () => {
     const result = onDelete();
@@ -118,7 +120,12 @@ const ManualProspectDetail = forwardRef<HTMLHeadingElement, ManualProspectDetail
   };
 
   return (
-    <article aria-labelledby="prospect-detail-heading" className="space-y-5" data-testid="prospect-detail" data-origin="manual">
+    <article
+      aria-labelledby="prospect-detail-heading"
+      className="space-y-5"
+      data-testid="prospect-detail"
+      data-origin={prospect.dataOrigin}
+    >
       <button
         type="button"
         onClick={onClose}
@@ -134,7 +141,9 @@ const ManualProspectDetail = forwardRef<HTMLHeadingElement, ManualProspectDetail
             <Icon className="h-3.5 w-3.5" aria-hidden="true" />
             {TONE_LABELS[tone]}
           </span>
-          <span className="rounded-full bg-emerald-700 px-2 py-0.5 text-xs font-medium text-white">Your data</span>
+          <span className="rounded-full bg-emerald-700 px-2 py-0.5 text-xs font-medium text-white">
+            {prospect.dataOrigin === 'import' ? 'Imported' : 'Your data'}
+          </span>
           <span className="rounded-full bg-slate-900 px-2 py-0.5 text-xs font-medium text-white dark:bg-white dark:text-slate-900">
             {PROSPECT_STATUS_LABELS[prospect.status]}
           </span>
@@ -168,7 +177,10 @@ const ManualProspectDetail = forwardRef<HTMLHeadingElement, ManualProspectDetail
         <button
           type="button"
           onClick={onCreateDraftEstimate}
-          className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--brand-primary)] px-3 py-2 text-sm font-semibold text-white hover:opacity-90"
+          disabled={Boolean(quoteBlockReason)}
+          title={quoteBlockReason || undefined}
+          className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--brand-primary)] px-3 py-2 text-sm font-semibold text-white hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+          data-testid="make-quote"
         >
           <Calculator className="h-4 w-4" aria-hidden="true" />
           Make Quote
@@ -185,7 +197,9 @@ const ManualProspectDetail = forwardRef<HTMLHeadingElement, ManualProspectDetail
         )}
       </div>
       <p className="text-xs text-slate-600 dark:text-slate-300">
-        Make Quote opens a Window Cleaning draft with known prospect details. The prospect record stays as saved.
+        {quoteBlockReason
+          ? quoteBlockReason
+          : 'Make Quote opens a Window Cleaning draft with known prospect details. The prospect record stays as saved.'}
       </p>
 
       {confirmDelete && (
@@ -300,6 +314,16 @@ const ManualProspectDetail = forwardRef<HTMLHeadingElement, ManualProspectDetail
         </section>
       )}
 
+      {prospect.researchProjectType && (
+        <section aria-labelledby="research-project-type-heading" data-testid="research-project-type">
+          <h3 id="research-project-type-heading" className="font-semibold text-slate-900 dark:text-white">
+            Research project type
+          </h3>
+          <p className="mt-1 text-sm text-slate-900 dark:text-white">{prospect.researchProjectType}</p>
+          <p className={META}>From import project_type — not property_type and not a cleaning type. Does not change pricing.</p>
+        </section>
+      )}
+
       <section aria-labelledby="sources-heading" data-testid="manual-provenance">
         <h3 id="sources-heading" className="font-semibold text-slate-900 dark:text-white">
           Source and history
@@ -321,6 +345,26 @@ const ManualProspectDetail = forwardRef<HTMLHeadingElement, ManualProspectDetail
             <dt className={DT}>Researched</dt>
             <dd className="text-slate-900 dark:text-white">{formatIsoDate(prospect.researchedAt)}</dd>
           </div>
+          {prospect.importMeta && (
+            <div data-testid="import-provenance">
+              <dt className={DT}>Import provenance</dt>
+              <dd className="text-slate-900 dark:text-white">
+                Format {prospect.importMeta.format}
+                {prospect.importMeta.recordId && <span className="block">record_id: {prospect.importMeta.recordId}</span>}
+                {prospect.importMeta.propertyId && <span className="block">property_id: {prospect.importMeta.propertyId}</span>}
+                {prospect.importMeta.confidenceRaw && (
+                  <span className="block">Research confidence: {prospect.importMeta.confidenceRaw} (not window-count confidence)</span>
+                )}
+                {prospect.importMeta.sourceRaw && <span className="block">Raw source: {prospect.importMeta.sourceRaw}</span>}
+                {prospect.importMeta.unknownFields &&
+                  Object.entries(prospect.importMeta.unknownFields).map(([k, v]) => (
+                    <span key={k} className="block">
+                      {k}: {v}
+                    </span>
+                  ))}
+              </dd>
+            </div>
+          )}
           <div>
             <dt className={DT}>Record</dt>
             <dd className="text-slate-900 dark:text-white">

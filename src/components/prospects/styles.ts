@@ -6,12 +6,14 @@ export const TONE_LABELS: Record<Tone, string> = {
   commercial: 'Commercial',
   residential: 'Residential',
   construction: 'Construction',
+  unclassified: 'Unclassified',
 };
 
 export const TONE_PILL: Record<Tone, string> = {
   commercial: 'bg-indigo-50 text-indigo-800 ring-indigo-200 dark:bg-indigo-950 dark:text-indigo-200 dark:ring-indigo-800',
   residential: 'bg-teal-50 text-teal-800 ring-teal-200 dark:bg-teal-950 dark:text-teal-200 dark:ring-teal-800',
   construction: 'bg-amber-50 text-amber-900 ring-amber-200 dark:bg-amber-950 dark:text-amber-200 dark:ring-amber-800',
+  unclassified: 'bg-slate-100 text-slate-800 ring-slate-300 dark:bg-slate-700 dark:text-slate-100 dark:ring-slate-500',
 };
 
 /** Marker fills; paired with white or dark icons that meet contrast on each. */
@@ -19,6 +21,7 @@ export const TONE_MARKER: Record<Tone, { fill: string; icon: string }> = {
   commercial: { fill: '#4f46e5', icon: '#ffffff' },
   residential: { fill: '#0f766e', icon: '#ffffff' },
   construction: { fill: '#f59e0b', icon: '#1c1917' },
+  unclassified: { fill: '#64748b', icon: '#ffffff' },
 };
 
 export const FACT_STYLES: Record<FactKind, { label: string; className: string }> = {

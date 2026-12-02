@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
-import { Bookmark, Building2, HardHat, Home, Maximize2, Minus, Plus } from 'lucide-react';
+import { Bookmark, Building2, CircleHelp, HardHat, Home, Maximize2, Minus, Plus } from 'lucide-react';
 import type { MapAdapterProps, MarkerTone } from '@/lib/maps/MapAdapter';
 import { TONE_LABELS, TONE_MARKER } from '../styles';
 
@@ -69,6 +69,7 @@ const TONE_ICON: Record<MarkerTone, typeof Building2> = {
   commercial: Building2,
   residential: Home,
   construction: HardHat,
+  unclassified: CircleHelp,
 };
 
 function useSize<T extends HTMLElement>() {

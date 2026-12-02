@@ -12,6 +12,7 @@ import {
 import {
   MANUAL_PROSPECTS_STORAGE_KEY,
   PROSPECT_SETTINGS_STORAGE_KEY,
+  isManualProspect,
   readManualProspects,
   readProspectSettings,
   writeManualProspects,
@@ -26,6 +27,7 @@ import {
   formValuesFromHandoff,
   missingWindowQuoteInputs,
   missingWindowQuoteInputsFromForm,
+  quoteHandoffBlockReason,
   takeDraftEstimateHandoff,
   writeDraftEstimateHandoff,
 } from '../../src/lib/prospects/estimateHandoff';
@@ -242,6 +244,21 @@ test.describe('Manual prospect storage', () => {
 test.describe('Draft estimate handoff', () => {
   const now = new Date('2026-10-15T15:00:00.000Z');
   const p = record({ name: 'Elm Street Lofts', priceLow: '4000', priceHigh: '6000', accessNotes: 'Lift needed' });
+
+  test('blocks Make Quote for unclassified and does not invent a customer type', () => {
+    const draft = validDraft({ propertyType: 'unclassified' as const });
+    const { fields } = validateDraft(draft, TODAY);
+    expect(fields).toBeTruthy();
+    const unclassified = buildManualProspect(fields!, {
+      id: 'mp-unclassified',
+      createdAt: '2026-10-15T12:00:00.000Z',
+      updatedAt: '2026-10-15T12:00:00.000Z',
+    });
+    expect(unclassified.propertyType).toBe('unclassified');
+    expect(isManualProspect(unclassified)).toBe(true);
+    expect(quoteHandoffBlockReason(unclassified)).toMatch(/Classify this prospect/i);
+    expect(() => buildDraftEstimateHandoff(unclassified, now)).toThrow(/Classify this prospect/i);
+  });
 
   test('carries known prospect details and never prices or invents a window split', () => {
     const handoff = buildDraftEstimateHandoff(p, now);

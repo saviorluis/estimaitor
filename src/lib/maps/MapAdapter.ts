@@ -4,7 +4,7 @@ import type { ComponentType } from 'react';
  * The only contract the Prospects page has with a map. A vendor map (e.g. Mapbox, once approved)
  * implements these props; records only ever store plain latitude/longitude, never vendor objects.
  */
-export type MarkerTone = 'commercial' | 'residential' | 'construction';
+export type MarkerTone = 'commercial' | 'residential' | 'construction' | 'unclassified';
 
 export interface MapMarker {
   id: string;

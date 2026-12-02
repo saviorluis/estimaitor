@@ -3,6 +3,7 @@ import {
   MANUAL_PROPERTY_TYPES,
   MANUAL_SOURCE_TYPES,
   PROSPECT_STATUSES,
+  type ImportMeta,
   type ManualProspect,
 } from './types';
 
@@ -26,6 +27,19 @@ const isOptionalString = (value: unknown) => value === undefined || typeof value
 const isOptionalNumber = (value: unknown) => value === undefined || (typeof value === 'number' && Number.isFinite(value));
 const includes = (list: readonly string[], value: unknown) => typeof value === 'string' && list.includes(value);
 
+function isImportMeta(value: unknown): value is ImportMeta {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const m = value as Record<string, unknown>;
+  if (m.format !== 'jac-research-csv-v1') return false;
+  if (!isOptionalString(m.recordId) || !isOptionalString(m.propertyId)) return false;
+  if (!isOptionalString(m.sourceRaw) || !isOptionalString(m.confidenceRaw)) return false;
+  if (m.unknownFields !== undefined) {
+    if (!m.unknownFields || typeof m.unknownFields !== 'object' || Array.isArray(m.unknownFields)) return false;
+    if (!Object.values(m.unknownFields as Record<string, unknown>).every((v) => typeof v === 'string')) return false;
+  }
+  return true;
+}
+
 export function isManualProspect(value: unknown): value is ManualProspect {
   if (!value || typeof value !== 'object') return false;
   const p = value as Record<string, unknown>;
@@ -35,7 +49,7 @@ export function isManualProspect(value: unknown): value is ManualProspect {
   const price = p.preliminaryPrice as Record<string, unknown> | undefined;
   return (
     p.kind === 'manual' &&
-    p.dataOrigin === 'manual' &&
+    (p.dataOrigin === 'manual' || p.dataOrigin === 'import') &&
     typeof p.id === 'string' &&
     isOptionalString(p.name) &&
     includes(MANUAL_PROPERTY_TYPES, p.propertyType) &&
@@ -69,6 +83,9 @@ export function isManualProspect(value: unknown): value is ManualProspect {
     Array.isArray(p.referenceUrls) &&
     p.referenceUrls.every((u) => typeof u === 'string') &&
     (p.followUpAt === undefined || isIsoDate(p.followUpAt)) &&
+    isOptionalString(p.researchProjectType) &&
+    (p.importMeta === undefined || isImportMeta(p.importMeta)) &&
+    (p.dataOrigin !== 'import' || isImportMeta(p.importMeta)) &&
     typeof p.createdAt === 'string' &&
     typeof p.updatedAt === 'string'
   );

@@ -12,7 +12,14 @@ const FORM_FIELDS: (keyof ManualProspectFields)[] = [
 export function mergeEdit(stored: ManualProspect, edited: ManualProspect): ManualProspect {
   const rest: Partial<ManualProspect> = { ...stored };
   for (const key of FORM_FIELDS) delete rest[key];
-  return { ...rest, ...edited };
+  // Form builds always stamp dataOrigin: 'manual'; keep import provenance intact.
+  return {
+    ...rest,
+    ...edited,
+    dataOrigin: stored.dataOrigin,
+    ...(stored.importMeta ? { importMeta: stored.importMeta } : {}),
+    ...(stored.researchProjectType ? { researchProjectType: stored.researchProjectType } : {}),
+  };
 }
 
 export interface StatusChange {

@@ -1,12 +1,12 @@
 'use client';
 
-import { Bookmark, Building2, CalendarClock, HardHat, Home, MapPin, MapPinOff } from 'lucide-react';
+import { Bookmark, Building2, CalendarClock, CircleHelp, HardHat, Home, MapPin, MapPinOff } from 'lucide-react';
 import { getSegment, prospectName } from '@/lib/prospects/filters';
 import { hasValidCoordinates } from '@/lib/prospects/insights';
 import { LEAD_STATUS_LABELS, PROSPECT_STATUS_LABELS, type AnyProspect, type SavedLead } from '@/lib/prospects/types';
 import { TONE_LABELS, TONE_PILL, formatIsoDate, formatNumber } from './styles';
 
-const TONE_ICON = { commercial: Building2, residential: Home, construction: HardHat };
+const TONE_ICON = { commercial: Building2, residential: Home, construction: HardHat, unclassified: CircleHelp };
 
 interface ProspectCardProps {
   prospect: AnyProspect;
@@ -63,7 +63,9 @@ export default function ProspectCard({ prospect, lead, highlighted, onSelect, on
           {TONE_LABELS[tone]}
         </span>
         {manual ? (
-          <span className="rounded-full bg-emerald-700 px-2 py-0.5 text-xs font-medium text-white">Your data</span>
+          <span className="rounded-full bg-emerald-700 px-2 py-0.5 text-xs font-medium text-white">
+            {manual.dataOrigin === 'import' ? 'Imported' : 'Your data'}
+          </span>
         ) : (
           <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700 dark:bg-slate-700 dark:text-slate-200">
             Sample data

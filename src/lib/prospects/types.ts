@@ -98,7 +98,7 @@ export interface ConstructionProspect extends ProspectBase {
 
 export type Prospect = PropertyProspect | ConstructionProspect;
 
-export const MANUAL_PROPERTY_TYPES = ['residential', 'commercial', 'construction'] as const;
+export const MANUAL_PROPERTY_TYPES = ['residential', 'commercial', 'construction', 'unclassified'] as const;
 export type ManualPropertyType = (typeof MANUAL_PROPERTY_TYPES)[number];
 
 /** Only 'verified' means a person confirmed the count; every other level is an estimate. */
@@ -143,11 +143,29 @@ export const PROSPECT_STATUS_LABELS: Record<ProspectStatus, string> = {
   lost: 'Lost',
 };
 
-/** A real prospect entered by hand. Stored in browser storage, never in the sample-data file. */
+/** Provenance for rows imported from JAC Research CSV V1. Never invents IDs or claims sameness. */
+export interface ImportMeta {
+  format: 'jac-research-csv-v1';
+  /** Preserved from CSV `record_id` when present and valid. Not used as the storage id. */
+  recordId?: string;
+  /** Preserved from CSV `property_id` when present and valid. Never invented. */
+  propertyId?: string;
+  /** Raw `source` cell when it was not a ManualSourceType enum value. */
+  sourceRaw?: string;
+  /**
+   * Raw `confidence` from the research CSV. This is research confidence, not window-count
+   * confidence and not a cleaning-type signal.
+   */
+  confidenceRaw?: string;
+  /** Extra recognized-but-unused or unknown CSV columns, preserved as text. */
+  unknownFields?: Record<string, string>;
+}
+
+/** A real prospect entered by hand or imported. Stored in browser storage, never in the sample-data file. */
 export interface ManualProspect {
   kind: 'manual';
   id: string;
-  dataOrigin: 'manual';
+  dataOrigin: 'manual' | 'import';
   name?: string;
   propertyType: ManualPropertyType;
   address: Required<ProspectAddress>;
@@ -179,14 +197,21 @@ export interface ManualProspect {
   referenceUrls: string[];
   /** ISO date (YYYY-MM-DD) */
   followUpAt?: string;
+  /**
+   * Research `project_type` from import. Distinct from `propertyType` (residential/commercial/construction/unclassified)
+   * and from estimator cleaning type. Free-text or known estimator ProjectType strings; never applied as pricing.
+   */
+  researchProjectType?: string;
+  /** Present when dataOrigin is 'import'. */
+  importMeta?: ImportMeta;
   createdAt: string;
   updatedAt: string;
 }
 
 export type AnyProspect = Prospect | ManualProspect;
 
-/** The four tabs in the filter bar. Construction projects get their own tab regardless of category. */
-export type ProspectSegment = 'all' | 'commercial' | 'residential' | 'construction';
+/** Filter-bar tabs. Construction and unclassified get their own tabs; sample buildings use category. */
+export type ProspectSegment = 'all' | 'commercial' | 'residential' | 'construction' | 'unclassified';
 
 export const LEAD_STATUSES = [
   'new',

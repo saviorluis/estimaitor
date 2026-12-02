@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { usePathname, useSearchParams } from 'next/navigation';
-import { AlertTriangle, Eye, EyeOff, Info, List, Map as MapIcon, Plus } from 'lucide-react';
+import { AlertTriangle, Eye, EyeOff, FileUp, Info, List, Map as MapIcon, Plus } from 'lucide-react';
 import {
   DEFAULT_URL_STATE,
   LEGACY_URL_PARAMS,
@@ -18,7 +18,11 @@ import {
   sortManualProspects,
   type ProspectUrlState,
 } from '@/lib/prospects/filters';
-import { buildDraftEstimateHandoff, writeDraftEstimateHandoff } from '@/lib/prospects/estimateHandoff';
+import {
+  buildDraftEstimateHandoff,
+  quoteHandoffBlockReason,
+  writeDraftEstimateHandoff,
+} from '@/lib/prospects/estimateHandoff';
 import { NEXT_ACTIONS, countNextActions, countStatuses, localDate } from '@/lib/prospects/insights';
 import { draftFromProspect, emptyDraft } from '@/lib/prospects/manualProspectForm';
 import { loadProspects } from '@/lib/prospects/repository';
@@ -36,6 +40,7 @@ import ManualProspectDetail from './ManualProspectDetail';
 import PipelineSummary from './PipelineSummary';
 import ProspectCard from './ProspectCard';
 import ProspectDetail from './ProspectDetail';
+import ProspectCsvImport from './ProspectCsvImport';
 import ProspectForm from './ProspectForm';
 import { EmptyState, ErrorState, LoadingState, NoDataState } from './StateViews';
 import SampleMap from './map/SampleMap';
@@ -104,6 +109,7 @@ export default function ProspectsExplorer() {
   const isDesktop = useIsDesktop();
   const [highlightedId, setHighlightedId] = useState<string | null>(null);
   const [handoffError, setHandoffError] = useState<string | null>(null);
+  const [csvImportOpen, setCsvImportOpen] = useState(false);
 
   // The search box updates results immediately; the history entry follows after a short pause.
   const [queryInput, setQueryInput] = useState('');
@@ -295,6 +301,11 @@ export default function ProspectsExplorer() {
 
   const createDraftEstimate = (prospect: ManualProspect) => {
     setHandoffError(null);
+    const blocked = quoteHandoffBlockReason(prospect);
+    if (blocked) {
+      setHandoffError(blocked);
+      return;
+    }
     const ok = writeDraftEstimateHandoff(window.localStorage, buildDraftEstimateHandoff(prospect));
     if (!ok) {
       setHandoffError('Browser storage is unavailable, so the draft estimate could not be started.');
@@ -495,15 +506,27 @@ export default function ProspectsExplorer() {
           </p>
         </div>
         {!formMode && (
-          <button
-            type="button"
-            onClick={() => openForm('new')}
-            disabled={!manual.editable}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--brand-primary)] px-4 py-2 text-sm font-semibold text-white hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            <Plus className="h-4 w-4" aria-hidden="true" />
-            Add Prospect
-          </button>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => setCsvImportOpen(true)}
+              disabled={!manual.editable}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100 dark:hover:bg-slate-700"
+              data-testid="open-csv-import"
+            >
+              <FileUp className="h-4 w-4" aria-hidden="true" />
+              Import CSV
+            </button>
+            <button
+              type="button"
+              onClick={() => openForm('new')}
+              disabled={!manual.editable}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--brand-primary)] px-4 py-2 text-sm font-semibold text-white hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              <Plus className="h-4 w-4" aria-hidden="true" />
+              Add Prospect
+            </button>
+          </div>
         )}
       </div>
       {manual.status === 'unreadable' && (
@@ -637,6 +660,15 @@ export default function ProspectsExplorer() {
           </div>
           {urlState.view === 'map' ? <div className="h-[65vh]">{map}</div> : <div data-testid="prospect-panel">{listPanel}</div>}
         </>
+      )}
+
+      {csvImportOpen && (
+        <ProspectCsvImport
+          existing={allRecords}
+          disabled={!manual.editable}
+          onImport={manual.importMany}
+          onClose={() => setCsvImportOpen(false)}
+        />
       )}
     </div>
   );

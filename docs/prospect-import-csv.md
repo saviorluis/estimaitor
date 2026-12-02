@@ -1,87 +1,85 @@
-# Prospect and past-project CSV format (planned, not built)
+# Prospect CSV import
 
-CSV import is **not implemented yet**. This file fixes the column layout now, so spreadsheets of past
-projects and prospects can be prepared ahead of time and the importer can be built against a known shape.
+## Status
 
-## File rules
+**JAC Research CSV V1 is implemented** (browser / `localStorage` only). Use **Import CSV** on `/prospects`.
 
-- UTF-8, comma-separated, standard CSV quoting: wrap a value in double quotes if it contains a comma,
-  quote or line break, and write a literal quote as `""`.
-- The first row is the header, using the exact column names below in any order. Unknown columns are reported
-  and ignored.
-- One row per property. Blank cells mean "not known".
-- Dates are `YYYY-MM-DD`. Numbers have no units; commas and `$` are allowed (`$1,200`).
-- Do not put customer email addresses, phone numbers or other personal contact details in the file. There are no
-  columns for them, and the importer will not look any up.
+An older, wider column layout for form-parity and `past_project` rows remains documented below as a **future** format. It is **not** what the V1 importer reads. Do not mix the two layouts in one file.
 
-## Columns shared by both record types
+---
 
-These map one-to-one to the fields of the **Add Prospect** form and follow its validation rules.
+## JAC Research CSV V1 (implemented)
 
-| Column | Required | Allowed values / format | Form field |
+**Format id:** `jac-research-csv-v1`  
+**Code:** `src/lib/prospects/csvImport.ts`  
+**Example template:** downloadable from the Import CSV dialog (`jac-research-csv-v1-example.csv`).
+
+### File rules
+
+- UTF-8, comma-separated, standard CSV quoting (commas, quotes, and newlines inside quoted fields).
+- First row is the header. Column names are matched case-insensitively; spaces become underscores.
+- Required columns must be present. Unknown columns are reported and, when non-empty, preserved on the imported record under `importMeta.unknownFields`.
+- Blank optional cells mean “not known”.
+- Dates are `YYYY-MM-DD`. No customer email/phone columns — do not put personal contact details in the file.
+- No geocoding, web lookups, StarNet agents, scraping, or external research during import.
+
+### Columns
+
+| Column | Required | Maps to (internal) | Notes |
 | --- | --- | --- | --- |
-| `record_type` | yes | `prospect` or `past_project` | n/a |
-| `external_id` | no | Your own ID, up to 64 characters. Used to spot re-imports of the same row. | n/a |
-| `property_name` | no | Up to 120 characters | Property name |
-| `street` | yes | Street address, e.g. `120 N Elm St` (unit or suite can go here) | Street address |
-| `city` | yes | Letters, spaces, `.`, `'`, `-` | City |
-| `state` | yes | Two-letter code, e.g. `NC` | State |
-| `zip` | yes | `27401` or `27401-1234` | ZIP code |
-| `property_type` | yes | `residential`, `commercial`, `construction` | Property type |
-| `window_count` | no | Whole number, 0 or more | Window count |
-| `count_confidence` | when `window_count` is given | `low`, `medium`, `high`, `verified` | Count confidence |
-| `source_type` | yes | `site_visit`, `client_provided`, `public_record`, `online_listing`, `drive_by`, `past_job`, `other` | Source type |
-| `source_url` | one of these two | Full `https://` or `http://` link | Source link |
-| `source_note` | one of these two | Up to 500 characters | Source note |
-| `researched_date` | no (defaults to the import date) | `YYYY-MM-DD`, not in the future | Research date |
-| `status` | no (defaults to `new`; `prospect` rows only) | `new`, `researching`, `ready_to_quote`, `quoted`, `follow_up`, `won`, `lost` | Status |
-| `internal_notes` | no | Up to 2,000 characters | Internal notes |
-| `latitude` | no (pair) | -90 to 90. Give both coordinates or neither. | Latitude |
-| `longitude` | no (pair) | -180 to 180 | Longitude |
-| `stories` | no | Whole number, 1 or more | Stories |
-| `square_footage` | no | Whole number | Square footage |
-| `access_notes` | no | Up to 2,000 characters | Access and job-complexity notes |
-| `exterior_scope` | no | Up to 2,000 characters | Exterior scope notes |
-| `interior_scope` | no | Up to 2,000 characters | Interior scope notes |
-| `preliminary_price_low` | no (pair) | Dollars. Give both or neither; low ≤ high. | Preliminary price range |
-| `preliminary_price_high` | no (pair) | Dollars | Preliminary price range |
-| `reference_urls` | no | Up to 10 links separated by `\|` | Photo and reference links |
-| `follow_up_date` | no | `YYYY-MM-DD` | Follow-up date |
+| `name` | **yes** | `ManualProspect.name` | Property / prospect label. |
+| `address` | **yes** | `address.line1/city/state/zip` | Single string: `street, city, ST ZIP` (ZIP optional but recommended). |
+| `record_id` | no | `importMeta.recordId` | Preserved when valid (≤64 chars). **Not** used as storage `id`. Used for duplicate flags. |
+| `property_id` | no | `importMeta.propertyId` | Preserved when valid. **Never invented.** Same `property_id` alone is a warning, not sameness. |
+| `latitude` | no (pair) | `coordinates.lat` | Both lat+lng or neither. |
+| `longitude` | no (pair) | `coordinates.lng` | |
+| `property_type` | no | `propertyType` | `residential` \| `commercial` \| `construction` \| `unclassified`. Blank → `unclassified` (warned; never auto-commercial). Invalid values are rejected. **Not** `project_type`. **Not** cleaning type. |
+| `project_type` | no | `researchProjectType` | Research / building-use label (e.g. `office`, `retail`). **Not** `property_type`. **Not** estimator cleaning type. Never changes pricing. |
+| `source` | no | `source.type` or `source.note` | If value is a known `ManualSourceType`, used as type; otherwise stored as note with type `other`. |
+| `source_url` | no | `source.url` | Full `http://` or `https://` URL. |
+| `collected_at` | no | `researchedAt` | Defaults to import date. |
+| `confidence` | no | `importMeta.confidenceRaw` | Research confidence only — **not** window-count confidence, **not** cleaning type. |
+| `status` | no | `status` | Defaults to `new`. Same enum as the Add Prospect form. |
+| `notes` | no | `internalNotes` | |
 
-## Extra columns for `past_project` rows
+### Behaviour
 
-Leave these blank on `prospect` rows.
+- **Preview first**; nothing is saved until Confirm.
+- **Rejected rows** (validation errors) are listed and not imported; fix and re-import.
+- **Duplicates are flagged, never silently overwritten:** same/similar address (existing form rules) and/or same `record_id`. User may opt in per duplicate row to import as a **new** prospect.
+- Imported rows use `dataOrigin: "import"` and `importMeta.format: "jac-research-csv-v1"`.
+- Storage ids are always new `mp-…` ids. Valid `record_id` / `property_id` are provenance only.
+- Quote handoff, search/filter/sort, map, backup, and pricing paths are unchanged by this importer.
 
-| Column | Required | Allowed values / format |
-| --- | --- | --- |
-| `completed_date` | yes | `YYYY-MM-DD` |
-| `service_type` | yes | `final_cleaning`, `window_cleaning`, `pressure_washing`, `janitorial`, `other` |
-| `estimator_project_type` | no | An estimator project type value, e.g. `office`, `retail`, `medical`, `restaurant`, `hotel` (see `ProjectType` in `src/lib/types.ts`) |
-| `client_company` | no | Business name only, no personal contact details |
-| `amount_charged` | no | Dollars actually invoiced. Kept for reference only; it never changes estimator pricing. |
-| `invoice_number` | no | Up to 64 characters |
-
-`status` is not used on `past_project` rows; they are stored as completed work.
-
-## How the importer will behave
-
-- **Preview first:** nothing is saved until you review a preview of every row and confirm.
-- **No partial saves:** rows with errors are listed with their row number and the reason, and are not imported. You
-  can fix them and import again.
-- **Duplicates are flagged, never merged:** the same address check used by the form (same street after common
-  abbreviations, plus the same ZIP) marks possible duplicates in the preview. Existing records are never
-  overwritten.
-- **Nothing is upgraded to verified:** confidence, sources and dates come from the file as written. Imported rows are
-  marked as imported (`dataOrigin: "import"`), separate from both sample data and records typed in by hand.
-- **No lookups:** no geocoding, web lookups or other external calls during import. Rows without coordinates are listed
-  but not mapped.
-- **Size:** records are kept in this browser's storage, so plan on up to about 2,000 rows per browser. Larger
-  histories will need the server-side database planned for a later phase.
-
-## Example
+### Example
 
 ```csv
-record_type,external_id,property_name,street,city,state,zip,property_type,window_count,count_confidence,source_type,source_url,source_note,researched_date,status,internal_notes,latitude,longitude,stories,square_footage,access_notes,exterior_scope,interior_scope,preliminary_price_low,preliminary_price_high,reference_urls,follow_up_date,completed_date,service_type,estimator_project_type,client_company,amount_charged,invoice_number
-prospect,P-0001,Elm Street Lofts,120 N Elm St,Greensboro,NC,27401,commercial,84,medium,drive_by,,Counted street-facing windows,2026-10-03,researching,"Manager prefers email, ask about quarterly service",36.0726,-79.7920,4,32000,Alley access only,All street-side glass,,"$1,200","$1,800",https://example.com/photo-1|https://example.com/photo-2,2026-10-20,,,,,,
-past_project,J-2024-118,,455 Market St,Winston-Salem,NC,27101,construction,212,verified,past_job,,Job folder 2024-118,2026-10-15,,Post-construction final clean for new retail shell,,,2,18500,Lift needed for clerestory windows,,Full final clean,,,,,2024-06-14,final_cleaning,retail,Example Builders LLC,"$9,450",INV-1182
+name,address,record_id,property_id,latitude,longitude,property_type,project_type,source,source_url,collected_at,confidence,status,notes
+Elm Street Lofts,"120 N Elm St, Greensboro, NC 27401",rec-0001,prop-elm-01,36.0726,-79.7920,commercial,office,drive_by,https://example.com/listing,2026-10-03,medium,researching,"Street-facing glass; alley access only"
 ```
+
+---
+
+## Future / legacy planned layout (not V1)
+
+The following multi-column layout (street/city/state/zip separate, `record_type`, window counts, past projects, etc.) was drafted earlier for form-parity imports. **V1 does not implement it.** Keep spreadsheets in JAC Research CSV V1 for the current importer.
+
+<details>
+<summary>Historical column notes (planned, not built)</summary>
+
+Shared columns previously proposed: `record_type`, `external_id`, `property_name`, `street`, `city`, `state`, `zip`, `property_type`, `window_count`, `count_confidence`, `source_type`, `source_url`, `source_note`, `researched_date`, `status`, `internal_notes`, coordinates, stories, square footage, scope notes, preliminary price, reference URLs, follow-up date; plus `past_project`-only columns (`completed_date`, `service_type`, `estimator_project_type`, …).
+
+Field mapping intent vs V1:
+
+| Older planned column | Closest V1 column |
+| --- | --- |
+| `property_name` | `name` |
+| `street`+`city`+`state`+`zip` | `address` |
+| `external_id` | `record_id` |
+| `source_type` / `source_note` | `source` |
+| `researched_date` | `collected_at` |
+| `internal_notes` | `notes` |
+| `estimator_project_type` / building use | `project_type` → `researchProjectType` |
+| `service_type` / cleaning | **out of V1** (do not put cleaning type in `project_type`) |
+
+</details>

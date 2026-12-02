@@ -190,7 +190,9 @@ export function validateDraft(draft: ProspectDraft, today: string = localIsoDate
   if (!zip) errors.zip = 'Enter the ZIP code.';
   else if (!ZIP_PATTERN.test(zip)) errors.zip = 'Enter a 5-digit ZIP code, such as 27401 or 27401-1234.';
 
-  if (!MANUAL_PROPERTY_TYPES.includes(draft.propertyType as ManualPropertyType)) errors.propertyType = 'Choose a property type.';
+  if (!MANUAL_PROPERTY_TYPES.includes(draft.propertyType as ManualPropertyType)) {
+    errors.propertyType = 'Choose a property type (or Unclassified if not known yet).';
+  }
 
   // Window count is optional, but a count without a confidence would read as more certain than it is.
   let windowCount: number | undefined;

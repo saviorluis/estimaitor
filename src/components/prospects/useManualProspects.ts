@@ -112,6 +112,22 @@ export function useManualProspects() {
 
   const remove = useCallback((id: string) => commit((current) => current.filter((p) => p.id !== id)), [commit]);
 
+  /** Appends imported prospects. Never overwrites an existing id. */
+  const importMany = useCallback(
+    (incoming: ManualProspect[]): { ok: true; imported: number } | { ok: false; error: string } => {
+      if (incoming.length === 0) return { ok: true, imported: 0 };
+      let imported = 0;
+      const result = commit((current) => {
+        const ids = new Set(current.map((p) => p.id));
+        const additions = incoming.filter((p) => !ids.has(p.id));
+        imported = additions.length;
+        return additions.length === 0 ? current : [...additions, ...current];
+      });
+      return result.ok ? { ok: true, imported } : result;
+    },
+    [commit]
+  );
+
   const setShowSampleData = useCallback((showSampleData: boolean) => {
     const next = { showSampleData };
     setSettings(next);
@@ -127,6 +143,7 @@ export function useManualProspects() {
     updateStatus,
     undoStatus,
     remove,
+    importMany,
     editable: status === 'ready',
     showSampleData: settings.showSampleData,
     setShowSampleData,

@@ -1,7 +1,7 @@
 'use client';
 
 import { forwardRef } from 'react';
-import { ArrowLeft, Building2, CalendarCheck, HardHat, Home, Info, MapPin } from 'lucide-react';
+import { ArrowLeft, Building2, CalendarCheck, CircleHelp, HardHat, Home, Info, MapPin } from 'lucide-react';
 import { getSegment } from '@/lib/prospects/filters';
 import type { Fact, FactKind, Prospect, Source } from '@/lib/prospects/types';
 import FactBadge from './FactBadge';
@@ -9,7 +9,7 @@ import LeadPanel from './LeadPanel';
 import type { LeadsApi } from './useLeads';
 import { TONE_LABELS, TONE_PILL, formatIsoDate, formatNumber } from './styles';
 
-const TONE_ICON = { commercial: Building2, residential: Home, construction: HardHat };
+const TONE_ICON = { commercial: Building2, residential: Home, construction: HardHat, unclassified: CircleHelp };
 const CONFIDENCE_LABEL = { high: 'High confidence', medium: 'Medium confidence', low: 'Low confidence' };
 const PRECISION_LABEL = {
   rooftop: 'exact building',
