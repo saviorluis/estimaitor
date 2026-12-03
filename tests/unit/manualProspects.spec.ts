@@ -22,13 +22,16 @@ import {
   BLANK_QUOTE_NUMBER,
   ESTIMATE_HANDOFF_STORAGE_KEY,
   WINDOW_QUOTE_INPUTS,
+  appModeForOpportunity,
   buildDraftEstimateHandoff,
   draftFormResetFromHandoff,
   formValuesFromHandoff,
   missingWindowQuoteInputs,
   missingWindowQuoteInputsFromForm,
+  primaryCleaningOpportunity,
   quoteHandoffBlockReason,
   takeDraftEstimateHandoff,
+  withPrimaryCleaningOpportunityIfEmpty,
   writeDraftEstimateHandoff,
 } from '../../src/lib/prospects/estimateHandoff';
 import type { ManualProspect } from '../../src/lib/prospects/types';
@@ -257,13 +260,14 @@ test.describe('Draft estimate handoff', () => {
     expect(unclassified.propertyType).toBe('unclassified');
     expect(isManualProspect(unclassified)).toBe(true);
     expect(quoteHandoffBlockReason(unclassified)).toMatch(/Classify this prospect/i);
-    expect(() => buildDraftEstimateHandoff(unclassified, now)).toThrow(/Classify this prospect/i);
+    expect(() => buildDraftEstimateHandoff(unclassified, 'window_cleaning', now)).toThrow(/Classify this prospect/i);
   });
 
   test('carries known prospect details and never prices or invents a window split', () => {
-    const handoff = buildDraftEstimateHandoff(p, now);
+    const handoff = buildDraftEstimateHandoff(p, 'window_cleaning', now);
     expect(handoff).toMatchObject({
-      version: 2,
+      version: 3,
+      destination: 'window_cleaning',
       projectName: 'Elm Street Lofts',
       projectStreet: '120 N Elm St',
       projectCity: 'Greensboro',
@@ -293,7 +297,11 @@ test.describe('Draft estimate handoff', () => {
       WINDOW_QUOTE_INPUTS.distance,
     ]);
 
-    const noCount = buildDraftEstimateHandoff(record({ windowCount: '', countConfidence: '', internalNotes: '' }), now);
+    const noCount = buildDraftEstimateHandoff(
+      record({ windowCount: '', countConfidence: '', internalNotes: '' }),
+      'window_cleaning',
+      now
+    );
     expect(noCount).not.toHaveProperty('windowCountReference');
     expect(noCount.notes).toBe('');
     const storage = new MemoryStorage();
@@ -313,7 +321,7 @@ test.describe('Draft estimate handoff', () => {
       contactName: 'Dana Oak',
       contactPhone: '336-555-0100',
     };
-    const handoff = buildDraftEstimateHandoff(stored, now);
+    const handoff = buildDraftEstimateHandoff(stored, 'window_cleaning', now);
     expect(missingWindowQuoteInputs(handoff)).toEqual([]);
     expect(formValuesFromHandoff(handoff)).toMatchObject({
       cleaningType: 'window_cleaning_only',
@@ -330,6 +338,48 @@ test.describe('Draft estimate handoff', () => {
     expect(missingWindowQuoteInputsFromForm(formValuesFromHandoff(handoff))).toEqual([]);
   });
 
+  test('final cleaning and VCT destinations do not invent ProjectType or require window inputs', () => {
+    const withSqFt: ManualProspect = { ...p, squareFootage: 12000, researchProjectType: 'office' };
+    const finalHandoff = buildDraftEstimateHandoff(withSqFt, 'final_cleaning', now);
+    expect(finalHandoff.destination).toBe('final_cleaning');
+    expect(finalHandoff.squareFootage).toBe(12000);
+    expect(JSON.stringify(finalHandoff)).not.toMatch(/projectType|researchProjectType/i);
+    expect(missingWindowQuoteInputs(finalHandoff)).toEqual([]);
+    expect(formValuesFromHandoff(finalHandoff)).toMatchObject({
+      cleaningType: 'final',
+      squareFootage: 12000,
+      isProspectDraft: true,
+    });
+    expect(formValuesFromHandoff(finalHandoff)).not.toHaveProperty('projectType');
+
+    const vct = formValuesFromHandoff(buildDraftEstimateHandoff(p, 'vct_only', now));
+    expect(vct).toMatchObject({ cleaningType: 'vct_only', hasVCT: true, vctSquareFootage: BLANK_QUOTE_NUMBER });
+    expect(appModeForOpportunity('pressure_washing')).toBe('pressure_washing');
+    expect(appModeForOpportunity('janitorial')).toBe('contract');
+    expect(appModeForOpportunity('final_cleaning')).toBe('cleaning');
+  });
+
+  test('primary Cleaning Opportunity saves only when empty and never overwrites', () => {
+    expect(primaryCleaningOpportunity(p)).toBeUndefined();
+    const first = withPrimaryCleaningOpportunityIfEmpty(p, 'window_cleaning', now);
+    expect(first.saved).toBe(true);
+    expect(first.prospect.cleaningOpportunities).toEqual({ primary: 'window_cleaning' });
+    expect(isManualProspect(first.prospect)).toBe(true);
+
+    const second = withPrimaryCleaningOpportunityIfEmpty(first.prospect, 'pressure_washing', now);
+    expect(second.saved).toBe(false);
+    expect(second.prospect.cleaningOpportunities?.primary).toBe('window_cleaning');
+
+    const storage = new MemoryStorage();
+    expect(writeManualProspects(storage, [first.prospect]).ok).toBe(true);
+    const roundTrip = readManualProspects(storage);
+    expect(roundTrip.ok).toBe(true);
+    if (roundTrip.ok) {
+      expect(roundTrip.prospects[0].cleaningOpportunities).toEqual({ primary: 'window_cleaning' });
+    }
+    expect(isManualProspect(p)).toBe(true);
+  });
+
   test('a new draft reset drops leftover quote fields from a previous estimator session', () => {
     const leftover = {
       cleaningType: 'window_cleaning_only' as const,
@@ -343,7 +393,7 @@ test.describe('Draft estimate handoff', () => {
       numberOfCleaners: 4,
       projectName: 'Oak Lane Residence',
     };
-    const reset = draftFormResetFromHandoff(buildDraftEstimateHandoff(p, now), leftover);
+    const reset = draftFormResetFromHandoff(buildDraftEstimateHandoff(p, 'window_cleaning', now), leftover);
     expect(reset).toMatchObject({
       cleaningType: 'window_cleaning_only',
       windowCustomerType: 'commercial',
@@ -367,12 +417,12 @@ test.describe('Draft estimate handoff', () => {
 
   test('is read once, then removed; stale or malformed handoffs are ignored', () => {
     const storage = new MemoryStorage();
-    writeDraftEstimateHandoff(storage, buildDraftEstimateHandoff(p, now));
+    writeDraftEstimateHandoff(storage, buildDraftEstimateHandoff(p, 'window_cleaning', now));
     expect(takeDraftEstimateHandoff(storage, now)?.prospectId).toBe(p.id);
     expect(storage.getItem(ESTIMATE_HANDOFF_STORAGE_KEY)).toBeNull();
     expect(takeDraftEstimateHandoff(storage, now)).toBeNull();
 
-    writeDraftEstimateHandoff(storage, buildDraftEstimateHandoff(p, now));
+    writeDraftEstimateHandoff(storage, buildDraftEstimateHandoff(p, 'window_cleaning', now));
     expect(takeDraftEstimateHandoff(storage, new Date(now.getTime() + 31 * 60 * 1000))).toBeNull();
     expect(storage.getItem(ESTIMATE_HANDOFF_STORAGE_KEY)).toBeNull();
 

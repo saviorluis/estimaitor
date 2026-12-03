@@ -56,6 +56,9 @@ test.describe('JAC Research CSV V1 import', () => {
     await expect(page.getByTestId('prospect-detail')).toHaveAttribute('data-origin', 'import');
     await expect(page.getByTestId('import-provenance')).toContainText('rec-0001');
     await page.getByRole('button', { name: 'Make Quote' }).click();
+    await expect(page.getByTestId('cleaning-opportunity-picker')).toBeVisible();
+    await page.getByTestId('quote-destination').selectOption('window_cleaning');
+    await page.getByTestId('confirm-quote-destination').click();
     await expect(page).toHaveURL('/');
     await expect(page.getByTestId('prospect-draft-banner')).toBeVisible();
 

@@ -14,6 +14,7 @@ function record(overrides: Partial<ManualProspect> & { id: string }): ManualPros
     researchedAt: '2026-10-01',
     status: 'ready_to_quote',
     referenceUrls: [],
+    cleaningOpportunities: { primary: 'window_cleaning' },
     createdAt: '2026-10-01T12:00:00.000Z',
     updatedAt: '2026-10-01T12:00:00.000Z',
     ...overrides,
@@ -69,6 +70,13 @@ const INTERIOR = record({
 
 const detail = (page: Page) => page.getByTestId('prospect-detail');
 
+async function confirmMakeQuote(page: Page, destination = 'window_cleaning') {
+  await detail(page).getByRole('button', { name: 'Make Quote' }).click();
+  await expect(page.getByTestId('cleaning-opportunity-picker')).toBeVisible();
+  await page.getByTestId('quote-destination').selectOption(destination);
+  await page.getByTestId('confirm-quote-destination').click();
+}
+
 async function openProspect(page: Page, records: ManualProspect[], id: string) {
   await page.goto(`/prospects?id=${id}`);
   await expect(page.getByTestId('prospects-loading')).toHaveCount(0);
@@ -100,7 +108,7 @@ test.describe('Prospect Make Quote draft', () => {
   test('a complete prospect opens a populated Window Cleaning draft without asking again', async ({ page }) => {
     await seed(page, [COMPLETE], 'mp-complete');
     const before = await page.evaluate((key) => window.localStorage.getItem(key), PROSPECTS_KEY);
-    await detail(page).getByRole('button', { name: 'Make Quote' }).click();
+    await confirmMakeQuote(page);
 
     await expect(page).toHaveURL(/\/$/);
     const banner = page.getByTestId('prospect-draft-banner');
@@ -151,7 +159,7 @@ test.describe('Prospect Make Quote draft', () => {
 
   test('a prospect missing estimate fields asks only for those fields and invents nothing', async ({ page }) => {
     await seed(page, [INCOMPLETE], 'mp-incomplete');
-    await detail(page).getByRole('button', { name: 'Make Quote' }).click();
+    await confirmMakeQuote(page);
 
     await expect(page.locator('#cleaningType')).toHaveValue('window_cleaning_only');
     await expect(page.getByRole('radio', { name: 'Commercial / Storefront' })).toBeChecked();
@@ -174,14 +182,14 @@ test.describe('Prospect Make Quote draft', () => {
   test('Make Quote after another draft does not keep the previous prospect values', async ({ page }) => {
     const records = [COMPLETE, INCOMPLETE, EXTERIOR];
     await seed(page, records, 'mp-complete');
-    await detail(page).getByRole('button', { name: 'Make Quote' }).click();
+    await confirmMakeQuote(page);
     await expect(page.getByRole('radio', { name: 'Residential' })).toBeChecked();
     await expect(page.locator('#numberOfWindows')).toHaveValue('18');
     await expect(page.locator('#distanceFromOffice')).toHaveValue('15');
     await expect(page.getByTestId('proposal-total').first()).toHaveText('$872.61');
 
     await openProspect(page, records, 'mp-incomplete');
-    await detail(page).getByRole('button', { name: 'Make Quote' }).click();
+    await confirmMakeQuote(page);
 
     await expect(page.getByTestId('prospect-draft-banner')).toContainText('Elm Street Lofts');
     await expect(page.getByRole('radio', { name: 'Commercial / Storefront' })).toBeChecked();
@@ -204,7 +212,7 @@ test.describe('Prospect Make Quote draft', () => {
     await expect(page.getByTestId('prospect-draft-banner')).not.toContainText('Oak Lane');
 
     await openProspect(page, records, 'mp-exterior');
-    await detail(page).getByRole('button', { name: 'Make Quote' }).click();
+    await confirmMakeQuote(page);
     await expect(page.getByTestId('prospect-draft-banner')).toContainText('Main Street Storefront');
     await expect(page.getByRole('radio', { name: 'Commercial / Storefront' })).toBeChecked();
     await expect(page.getByRole('radio', { name: 'Exterior Only', exact: true })).toBeChecked();
@@ -240,7 +248,7 @@ test.describe('Prospect Make Quote draft', () => {
       [COMPLETE, 'Interior + Exterior', '18', '$872.61'],
     ] as const) {
       await seed(page, [prospect], prospect.id);
-      await detail(page).getByRole('button', { name: 'Make Quote' }).click();
+      await confirmMakeQuote(page);
       await expect(page.locator('#numberOfWindows')).toHaveValue(standard);
       await expect(page.getByRole('radio', { name: sides, exact: true })).toBeChecked();
       await expect(page.getByTestId('proposal-total').first()).toHaveText(total);

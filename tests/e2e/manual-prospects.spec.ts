@@ -304,9 +304,16 @@ test.describe('Real prospect entry (/prospects)', () => {
   });
 
   test('Make Quote opens a Window Cleaning draft and does not invent counts or mileage', async ({ page }) => {
-    await seed(page, [makeRecord({ priceLow: '4100', priceHigh: '6900', accessNotes: 'Needs a 40 ft lift' })], '?id=mp-seed-1');
+    const seeded = {
+      ...makeRecord({ priceLow: '4100', priceHigh: '6900', accessNotes: 'Needs a 40 ft lift' }),
+      cleaningOpportunities: { primary: 'window_cleaning' as const },
+    };
+    await seed(page, [seeded], '?id=mp-seed-1');
     await page.evaluate(() => window.localStorage.setItem('estimaitor_app_mode', 'pressure_washing'));
     await detail(page).getByRole('button', { name: 'Make Quote' }).click();
+    await expect(page.getByTestId('cleaning-opportunity-picker')).toBeVisible();
+    await page.getByTestId('quote-destination').selectOption('window_cleaning');
+    await page.getByTestId('confirm-quote-destination').click();
 
     await expect(page).toHaveURL(/\/$/);
     const banner = page.getByTestId('prospect-draft-banner');

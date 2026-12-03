@@ -1,8 +1,10 @@
 import {
+  CLEANING_OPPORTUNITY_KINDS,
   COUNT_CONFIDENCES,
   MANUAL_PROPERTY_TYPES,
   MANUAL_SOURCE_TYPES,
   PROSPECT_STATUSES,
+  type CleaningOpportunities,
   type ImportMeta,
   type ManualProspect,
 } from './types';
@@ -36,6 +38,16 @@ function isImportMeta(value: unknown): value is ImportMeta {
   if (m.unknownFields !== undefined) {
     if (!m.unknownFields || typeof m.unknownFields !== 'object' || Array.isArray(m.unknownFields)) return false;
     if (!Object.values(m.unknownFields as Record<string, unknown>).every((v) => typeof v === 'string')) return false;
+  }
+  return true;
+}
+
+function isCleaningOpportunities(value: unknown): value is CleaningOpportunities {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const o = value as Record<string, unknown>;
+  if (!includes(CLEANING_OPPORTUNITY_KINDS, o.primary)) return false;
+  if (o.additional !== undefined) {
+    if (!Array.isArray(o.additional) || !o.additional.every((k) => includes(CLEANING_OPPORTUNITY_KINDS, k))) return false;
   }
   return true;
 }
@@ -84,6 +96,7 @@ export function isManualProspect(value: unknown): value is ManualProspect {
     p.referenceUrls.every((u) => typeof u === 'string') &&
     (p.followUpAt === undefined || isIsoDate(p.followUpAt)) &&
     isOptionalString(p.researchProjectType) &&
+    (p.cleaningOpportunities === undefined || isCleaningOpportunities(p.cleaningOpportunities)) &&
     (p.importMeta === undefined || isImportMeta(p.importMeta)) &&
     (p.dataOrigin !== 'import' || isImportMeta(p.importMeta)) &&
     typeof p.createdAt === 'string' &&

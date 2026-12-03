@@ -15,6 +15,8 @@ import {
   type ProspectDraft,
 } from '@/lib/prospects/manualProspectForm';
 import {
+  CLEANING_OPPORTUNITY_KINDS,
+  CLEANING_OPPORTUNITY_LABELS,
   COUNT_CONFIDENCES,
   MANUAL_PROPERTY_TYPES,
   MANUAL_SOURCE_LABELS,
@@ -36,7 +38,19 @@ const ERROR_TEXT = 'mt-1 text-sm text-red-700 dark:text-red-300';
 const WARNING_TEXT = 'mt-1 text-sm text-amber-800 dark:text-amber-200';
 const SUBHEAD = 'text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-300';
 
-const MAIN_FIELDS: DraftField[] = ['name', 'propertyType', 'street', 'city', 'state', 'zip', 'windowCount', 'sourceType', 'sourceUrl', 'sourceNote'];
+const MAIN_FIELDS: DraftField[] = [
+  'name',
+  'propertyType',
+  'cleaningOpportunity',
+  'street',
+  'city',
+  'state',
+  'zip',
+  'windowCount',
+  'sourceType',
+  'sourceUrl',
+  'sourceNote',
+];
 const DETAIL_FIELDS: DraftField[] = [
   'countConfidence', 'researchedAt', 'status', 'followUpAt', 'internalNotes', 'stories', 'squareFootage', 'accessNotes',
   'exteriorScope', 'interiorScope', 'priceLow', 'priceHigh', 'referenceUrls', 'lat', 'lng',
@@ -206,6 +220,22 @@ const ProspectForm = forwardRef<HTMLHeadingElement, ProspectFormProps>(function 
           onChange={set('propertyType')}
           options={MANUAL_PROPERTY_TYPES.map((t) => ({ value: t, label: TONE_LABELS[t] }))}
         />
+
+        <Field
+          field="cleaningOpportunity"
+          label="Cleaning Opportunity"
+          hint="Optional. Opens the matching quote workflow. Final-clean rough/final combinations are chosen later on the quote."
+          error={errors.cleaningOpportunity}
+        >
+          <select {...inputProps('cleaningOpportunity', 'pf-cleaningOpportunity-hint')}>
+            <option value="">Not chosen yet</option>
+            {CLEANING_OPPORTUNITY_KINDS.map((kind) => (
+              <option key={kind} value={kind}>
+                {CLEANING_OPPORTUNITY_LABELS[kind]}
+              </option>
+            ))}
+          </select>
+        </Field>
 
         <Field field="street" label="Street" required error={errors.street} warning={warnings.street}>
           <input {...inputProps('street')} maxLength={LIMITS.street} autoComplete="off" placeholder="123 Main St" />

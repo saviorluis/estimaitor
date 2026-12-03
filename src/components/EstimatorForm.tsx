@@ -9,12 +9,13 @@ import { US_STATES } from '@/lib/salesTax';
 import {
   ESTIMATE_HANDOFF_STORAGE_KEY,
   draftFormResetFromHandoff,
+  isEstimatorFormDestination,
   missingWindowQuoteInputs,
   missingWindowQuoteInputsFromForm,
-  takeDraftEstimateHandoff,
+  takeDraftEstimateHandoffIf,
   type DraftEstimateHandoff,
 } from '@/lib/prospects/estimateHandoff';
-import { COUNT_CONFIDENCE_LABELS } from '@/lib/prospects/types';
+import { CLEANING_OPPORTUNITY_LABELS, COUNT_CONFIDENCE_LABELS } from '@/lib/prospects/types';
 import { getWindowCounts, normalizeWindowCounts } from '@/lib/proposals';
 import {
   getRecommendedCleaners,
@@ -133,7 +134,7 @@ export default function EstimatorForm({ onEstimateCalculated, onProspectDraftApp
     }
     formInitialized.current = true;
 
-    const draft = takeDraftEstimateHandoff(window.localStorage);
+    const draft = takeDraftEstimateHandoffIf(window.localStorage, (h) => isEstimatorFormDestination(h.destination));
     draftHandoff.current = draft;
     if (draft) {
       const nextValues = {
@@ -144,7 +145,8 @@ export default function EstimatorForm({ onEstimateCalculated, onProspectDraftApp
       setProspectDraft(draft);
       const missing = missingWindowQuoteInputs(draft);
       onProspectDraftApplied?.(missing);
-      if (missing.length === 0) {
+      // Auto-calculate only for complete window drafts; final/VCT need contractor-chosen subtype inputs.
+      if (draft.destination === 'window_cleaning' && missing.length === 0) {
         const formData = normalizeWindowCounts(nextValues);
         queueMicrotask(() => {
           onEstimateCalculated(calculateEstimate(formData, salesTaxRate), formData);
@@ -255,11 +257,14 @@ export default function EstimatorForm({ onEstimateCalculated, onProspectDraftApp
             </button>
           </div>
           <p className="mt-1">
-            This is an editable Window Cleaning draft, not a signed, approved, or final contract. Known prospect
-            details are filled in. The original prospect record is unchanged. Missing estimate fields are left
+            This is an editable {CLEANING_OPPORTUNITY_LABELS[prospectDraft.destination]} draft, not a signed,
+            approved, or final contract. Known prospect details are filled in. Missing estimate fields are left
             blank — nothing is invented.
+            {prospectDraft.destination === 'final_cleaning'
+              ? ' Choose the final-clean combination (rough / final / …) on this form.'
+              : ''}
           </p>
-          {prospectDraft.windowCountReference && !prospectDraft.windowCounts && (
+          {prospectDraft.windowCountReference && !prospectDraft.windowCounts && prospectDraft.destination === 'window_cleaning' && (
             <p className="mt-2" data-testid="window-count-reference">
               <span className="font-medium">Research window total (not applied as a split):</span>{' '}
               {prospectDraft.windowCountReference.count.toLocaleString('en-US')} ·{' '}
@@ -282,7 +287,7 @@ export default function EstimatorForm({ onEstimateCalculated, onProspectDraftApp
               <span className="font-medium">Prospect notes:</span> {prospectDraft.notes}
             </p>
           )}
-          {missingWindowQuoteInputsFromForm(formValues).length > 0 && (
+          {prospectDraft.destination === 'window_cleaning' && missingWindowQuoteInputsFromForm(formValues).length > 0 && (
             <div className="mt-3 rounded-md border border-amber-300 bg-amber-50 p-3 text-amber-950 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-100" role="alert" data-testid="draft-missing-inputs">
               <p className="font-medium">Add these to calculate the draft:</p>
               <ul className="mt-1 list-disc pl-5">

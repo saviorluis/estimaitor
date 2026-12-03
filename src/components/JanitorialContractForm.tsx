@@ -1,8 +1,13 @@
 'use client';
 
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useForm, SubmitHandler } from 'react-hook-form';
 import { ProjectType } from '@/lib/types';
+import {
+  janitorialValuesFromHandoff,
+  takeDraftEstimateHandoffIf,
+  type DraftEstimateHandoff,
+} from '@/lib/prospects/estimateHandoff';
 
 interface JanitorialContractFormProps {
   onContractGenerated: (data: ContractData, formValues: JanitorialFormData) => void;
@@ -495,6 +500,8 @@ const CONTRACT_STORAGE_KEY = 'estimaitor_contract_form_data';
 
 export default function JanitorialContractForm({ onContractGenerated }: JanitorialContractFormProps) {
   const [isLoaded, setIsLoaded] = useState(false);
+  const [prospectDraft, setProspectDraft] = useState<DraftEstimateHandoff | null>(null);
+  const handoffApplied = useRef(false);
 
   // Get saved form data from localStorage
   const getSavedFormData = useCallback((): Partial<JanitorialFormData> => {
@@ -509,29 +516,34 @@ export default function JanitorialContractForm({ onContractGenerated }: Janitori
     }
   }, []);
 
-  // Default values
-  const defaultValues = useMemo(() => ({
-    facilityName: '',
-    facilityAddress: '',
-    city: '',
-    state: 'NC',
-    contactName: '',
-    contactEmail: '',
-    contactPhone: '',
-    buildingType: 'office' as ProjectType,
-    measurementType: 'square_footage' as 'square_footage' | 'room_count',
-    squareFootage: 5000,
-    roomCount: 15,
-    bathroomCount: 2,
-    floorType: 'mixed' as 'carpet' | 'hard_floor' | 'mixed',
-    serviceFrequency: 'weekly' as 'daily' | 'weekly' | 'bi_weekly' | 'monthly',
-    serviceDays: ['monday', 'wednesday', 'friday'],
-    serviceTime: 'evening' as 'morning' | 'afternoon' | 'evening' | 'overnight',
-    contractLength: 12 as 6 | 12 | 24 | 36,
-    startDate: new Date().toISOString().split('T')[0],
-    specialRequirements: '',
-    ...getSavedFormData()
-  }), [getSavedFormData]);
+  // Default values. A pending prospect handoff must not pick up the last contract.
+  const defaultValues = useMemo(() => {
+    const pendingHandoff =
+      typeof window !== 'undefined' &&
+      Boolean(window.localStorage.getItem('estimaitor_pi_estimate_handoff_v1'));
+    return {
+      facilityName: '',
+      facilityAddress: '',
+      city: '',
+      state: 'NC',
+      contactName: '',
+      contactEmail: '',
+      contactPhone: '',
+      buildingType: 'office' as ProjectType,
+      measurementType: 'square_footage' as 'square_footage' | 'room_count',
+      squareFootage: 5000,
+      roomCount: 15,
+      bathroomCount: 2,
+      floorType: 'mixed' as 'carpet' | 'hard_floor' | 'mixed',
+      serviceFrequency: 'weekly' as 'daily' | 'weekly' | 'bi_weekly' | 'monthly',
+      serviceDays: ['monday', 'wednesday', 'friday'],
+      serviceTime: 'evening' as 'morning' | 'afternoon' | 'evening' | 'overnight',
+      contractLength: 12 as 6 | 12 | 24 | 36,
+      startDate: new Date().toISOString().split('T')[0],
+      specialRequirements: '',
+      ...(pendingHandoff ? {} : getSavedFormData()),
+    };
+  }, [getSavedFormData]);
 
   // Initialize form
   const { register, handleSubmit, watch, setValue, reset, formState: { errors } } = useForm<JanitorialFormData>({
@@ -542,11 +554,40 @@ export default function JanitorialContractForm({ onContractGenerated }: Janitori
   const formValues = watch();
   const { buildingType, measurementType, squareFootage, roomCount, bathroomCount, serviceFrequency } = formValues;
 
-  // Load saved form data on component mount
+  // Load prospect handoff (identity only) or saved form data on mount
   useEffect(() => {
-    const savedData = getSavedFormData();
-    if (Object.keys(savedData).length > 0) {
-      reset(savedData as JanitorialFormData);
+    if (handoffApplied.current) return;
+    handoffApplied.current = true;
+    const draft = takeDraftEstimateHandoffIf(window.localStorage, (h) => h.destination === 'janitorial');
+    if (draft) {
+      const seeds = janitorialValuesFromHandoff(draft);
+      reset({
+        facilityName: seeds.facilityName || '',
+        facilityAddress: seeds.facilityAddress || '',
+        city: seeds.city || '',
+        state: seeds.state || 'NC',
+        contactName: seeds.contactName || '',
+        contactEmail: seeds.contactEmail || '',
+        contactPhone: seeds.contactPhone || '',
+        buildingType: 'office',
+        measurementType: 'square_footage',
+        squareFootage: 5000,
+        roomCount: 15,
+        bathroomCount: 2,
+        floorType: 'mixed',
+        serviceFrequency: 'weekly',
+        serviceDays: ['monday', 'wednesday', 'friday'],
+        serviceTime: 'evening',
+        contractLength: 12,
+        startDate: new Date().toISOString().split('T')[0],
+        specialRequirements: '',
+      });
+      setProspectDraft(draft);
+    } else {
+      const savedData = getSavedFormData();
+      if (Object.keys(savedData).length > 0) {
+        reset(savedData as JanitorialFormData);
+      }
     }
     setIsLoaded(true);
   }, [getSavedFormData, reset]);
@@ -675,6 +716,19 @@ export default function JanitorialContractForm({ onContractGenerated }: Janitori
       <h2 className="text-2xl font-bold mb-6 text-gray-800 dark:text-gray-200">
         Janitorial Contract Generator
       </h2>
+
+      {prospectDraft && (
+        <section
+          className="mb-6 rounded-lg border border-sky-300 bg-sky-50 p-4 text-sm text-sky-950 dark:border-sky-700 dark:bg-sky-950 dark:text-sky-100"
+          data-testid="prospect-draft-banner"
+        >
+          <h3 className="font-semibold">Draft from prospect: {prospectDraft.prospectLabel}</h3>
+          <p className="mt-1">
+            Facility and contact fields are filled from the prospect. Building type, schedule, and rates are not
+            invented — set them here. Not a signed contract.
+          </p>
+        </section>
+      )}
       
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
         {/* Facility Information */}

@@ -6,7 +6,9 @@ import { quoteHandoffBlockReason } from '@/lib/prospects/estimateHandoff';
 import { getSegment, prospectName } from '@/lib/prospects/filters';
 import { hasValidCoordinates } from '@/lib/prospects/insights';
 import type { StatusChange } from '@/lib/prospects/manualUpdates';
+import { primaryCleaningOpportunity } from '@/lib/prospects/estimateHandoff';
 import {
+  CLEANING_OPPORTUNITY_LABELS,
   COUNT_CONFIDENCE_LABELS,
   MANUAL_SOURCE_LABELS,
   PROSPECT_STATUSES,
@@ -113,6 +115,7 @@ const ManualProspectDetail = forwardRef<HTMLHeadingElement, ManualProspectDetail
   const verifiedCount = prospect.countConfidence === 'verified';
   const unverified = <p className={META}>Entered manually · not verified</p>;
   const quoteBlockReason = quoteHandoffBlockReason(prospect);
+  const primaryOpportunity = primaryCleaningOpportunity(prospect);
 
   const remove = () => {
     const result = onDelete();
@@ -199,7 +202,9 @@ const ManualProspectDetail = forwardRef<HTMLHeadingElement, ManualProspectDetail
       <p className="text-xs text-slate-600 dark:text-slate-300">
         {quoteBlockReason
           ? quoteBlockReason
-          : 'Make Quote opens a Window Cleaning draft with known prospect details. The prospect record stays as saved.'}
+          : primaryOpportunity
+            ? `Make Quote opens a ${CLEANING_OPPORTUNITY_LABELS[primaryOpportunity]} draft by default. You can choose a different service for this quote without changing the prospect.`
+            : 'Make Quote asks for a Cleaning Opportunity first, then opens that quote draft with known prospect details.'}
       </p>
 
       {confirmDelete && (
@@ -218,6 +223,23 @@ const ManualProspectDetail = forwardRef<HTMLHeadingElement, ManualProspectDetail
       )}
 
       <dl className="divide-y divide-slate-200 dark:divide-slate-700">
+        <Row label="Cleaning Opportunity">
+          {primaryOpportunity ? (
+            <>
+              <span className="font-medium text-slate-900 dark:text-white" data-testid="cleaning-opportunity">
+                {CLEANING_OPPORTUNITY_LABELS[primaryOpportunity]}
+              </span>
+              <p className={META}>Primary service for quotes and future map previews. Edit the prospect to change it.</p>
+            </>
+          ) : (
+            <>
+              <span className="text-slate-700 dark:text-slate-200" data-testid="cleaning-opportunity">
+                Not chosen yet
+              </span>
+              <p className={META}>Make Quote will ask, then save your choice on this prospect.</p>
+            </>
+          )}
+        </Row>
         <Row label="Estimated window count">
           {prospect.windowCount !== undefined && prospect.countConfidence ? (
             <>
@@ -293,6 +315,11 @@ const ManualProspectDetail = forwardRef<HTMLHeadingElement, ManualProspectDetail
           <p className="text-xs text-amber-950 dark:text-amber-100">Your research figure. Price the job in the estimator before quoting.</p>
         </section>
       )}
+
+      <p className="text-xs text-slate-600 dark:text-slate-300" data-testid="price-preview-note">
+        Map price preview (later): a number appears only when this Cleaning Opportunity already has the inputs the
+        calculator needs — never invented measurements or prices.
+      </p>
 
       <NoteSection id="internal-notes-heading" title="Internal notes" text={prospect.internalNotes} />
       <NoteSection id="access-heading" title="Access and job complexity" text={prospect.accessNotes} />

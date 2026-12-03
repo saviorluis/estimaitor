@@ -11,9 +11,10 @@ import {
   type ProspectSettings,
   type WriteResult,
 } from '@/lib/prospects/manualStore';
+import { withPrimaryCleaningOpportunityIfEmpty } from '@/lib/prospects/estimateHandoff';
 import { buildManualProspect, type ManualProspectFields } from '@/lib/prospects/manualProspectForm';
 import { applyStatusChange, mergeEdit, undoStatusChange, type StatusChange } from '@/lib/prospects/manualUpdates';
-import type { ManualProspect, ProspectStatus } from '@/lib/prospects/types';
+import type { CleaningOpportunityKind, ManualProspect, ProspectStatus } from '@/lib/prospects/types';
 
 export type ManualStatus = 'loading' | 'ready' | 'unreadable';
 export type SaveResult = { ok: true; prospect: ManualProspect } | { ok: false; error: string };
@@ -112,6 +113,33 @@ export function useManualProspects() {
 
   const remove = useCallback((id: string) => commit((current) => current.filter((p) => p.id !== id)), [commit]);
 
+  /**
+   * Saves Cleaning Opportunity as primary only when the prospect has none.
+   * Never overwrites an existing primary from Make Quote.
+   */
+  const setPrimaryCleaningOpportunityIfEmpty = useCallback(
+    (id: string, kind: CleaningOpportunityKind): SaveResult => {
+      const box: { saved?: ManualProspect; skipped?: ManualProspect } = {};
+      const result = commit((current) =>
+        current.map((p) => {
+          if (p.id !== id) return p;
+          const next = withPrimaryCleaningOpportunityIfEmpty(p, kind);
+          if (!next.saved) {
+            box.skipped = p;
+            return p;
+          }
+          box.saved = next.prospect;
+          return next.prospect;
+        })
+      );
+      if (!result.ok) return result;
+      if (box.saved) return { ok: true, prospect: box.saved };
+      if (box.skipped) return { ok: true, prospect: box.skipped };
+      return { ok: false, error: 'This prospect no longer exists.' };
+    },
+    [commit]
+  );
+
   /** Appends imported prospects. Never overwrites an existing id. */
   const importMany = useCallback(
     (incoming: ManualProspect[]): { ok: true; imported: number } | { ok: false; error: string } => {
@@ -143,6 +171,7 @@ export function useManualProspects() {
     updateStatus,
     undoStatus,
     remove,
+    setPrimaryCleaningOpportunityIfEmpty,
     importMany,
     editable: status === 'ready',
     showSampleData: settings.showSampleData,

@@ -19,7 +19,9 @@ import {
   type ProspectUrlState,
 } from '@/lib/prospects/filters';
 import {
+  appModeForOpportunity,
   buildDraftEstimateHandoff,
+  primaryCleaningOpportunity,
   quoteHandoffBlockReason,
   writeDraftEstimateHandoff,
 } from '@/lib/prospects/estimateHandoff';
@@ -27,10 +29,13 @@ import { NEXT_ACTIONS, countNextActions, countStatuses, localDate } from '@/lib/
 import { draftFromProspect, emptyDraft } from '@/lib/prospects/manualProspectForm';
 import { loadProspects } from '@/lib/prospects/repository';
 import {
+  CLEANING_OPPORTUNITY_KINDS,
+  CLEANING_OPPORTUNITY_LABELS,
   COUNT_CONFIDENCE_LABELS,
   MANUAL_SOURCE_LABELS,
   PROSPECT_STATUS_LABELS,
   type AnyProspect,
+  type CleaningOpportunityKind,
   type ManualProspect,
   type Prospect,
 } from '@/lib/prospects/types';
@@ -110,6 +115,11 @@ export default function ProspectsExplorer() {
   const [highlightedId, setHighlightedId] = useState<string | null>(null);
   const [handoffError, setHandoffError] = useState<string | null>(null);
   const [csvImportOpen, setCsvImportOpen] = useState(false);
+  const [quotePicker, setQuotePicker] = useState<{
+    prospect: ManualProspect;
+    destination: CleaningOpportunityKind | '';
+    hadPrimary: boolean;
+  } | null>(null);
 
   // The search box updates results immediately; the history entry follows after a short pause.
   const [queryInput, setQueryInput] = useState('');
@@ -299,23 +309,50 @@ export default function ProspectsExplorer() {
     return result;
   };
 
-  const createDraftEstimate = (prospect: ManualProspect) => {
+  const openQuotePicker = (prospect: ManualProspect) => {
     setHandoffError(null);
     const blocked = quoteHandoffBlockReason(prospect);
     if (blocked) {
       setHandoffError(blocked);
       return;
     }
-    const ok = writeDraftEstimateHandoff(window.localStorage, buildDraftEstimateHandoff(prospect));
+    const primary = primaryCleaningOpportunity(prospect);
+    setQuotePicker({
+      prospect,
+      destination: primary || '',
+      hadPrimary: Boolean(primary),
+    });
+  };
+
+  const confirmQuotePicker = () => {
+    if (!quotePicker || !quotePicker.destination) {
+      setHandoffError('Choose a Cleaning Opportunity before starting a quote.');
+      return;
+    }
+    const destination = quotePicker.destination;
+    let prospect = quotePicker.prospect;
+
+    // Persist primary only when the prospect had no existing selection.
+    if (!quotePicker.hadPrimary) {
+      const saved = manual.setPrimaryCleaningOpportunityIfEmpty(prospect.id, destination);
+      if (!saved.ok) {
+        setHandoffError(saved.error);
+        return;
+      }
+      prospect = saved.prospect;
+    }
+
+    const ok = writeDraftEstimateHandoff(window.localStorage, buildDraftEstimateHandoff(prospect, destination));
     if (!ok) {
       setHandoffError('Browser storage is unavailable, so the draft estimate could not be started.');
       return;
     }
     try {
-      window.localStorage.setItem(APP_MODE_KEY, 'cleaning');
+      window.localStorage.setItem(APP_MODE_KEY, appModeForOpportunity(destination));
     } catch {
-      // The estimator falls back to its saved mode; the draft still applies when the cleaning form is shown.
+      // The estimator falls back to its saved mode; the draft still applies when the matching form is shown.
     }
+    setQuotePicker(null);
     window.location.assign('/');
   };
 
@@ -456,7 +493,7 @@ export default function ProspectsExplorer() {
         onEdit={() => openForm(selected.id)}
         onAddCoordinates={() => openForm(selected.id, 'coords')}
         onDelete={() => deleteSelected(selected.id)}
-        onCreateDraftEstimate={() => createDraftEstimate(selected)}
+        onCreateDraftEstimate={() => openQuotePicker(selected)}
         onStatusChange={(status) => manual.updateStatus(selected.id, status)}
         onUndoStatus={manual.undoStatus}
       />
@@ -669,6 +706,68 @@ export default function ProspectsExplorer() {
           onImport={manual.importMany}
           onClose={() => setCsvImportOpen(false)}
         />
+      )}
+
+      {quotePicker && (
+        <div
+          className="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/40 p-4 sm:items-center"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="cleaning-opportunity-picker-title"
+          data-testid="cleaning-opportunity-picker"
+        >
+          <div className="w-full max-w-md rounded-xl border border-slate-200 bg-white p-4 shadow-xl dark:border-slate-700 dark:bg-slate-800">
+            <h2 id="cleaning-opportunity-picker-title" className="text-lg font-semibold text-slate-900 dark:text-white">
+              Cleaning Opportunity
+            </h2>
+            <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
+              {quotePicker.hadPrimary
+                ? 'Defaults to the prospect’s Cleaning Opportunity. Changing it here affects this quote only.'
+                : 'Choose the quote workflow. This choice will be saved on the prospect as Cleaning Opportunity.'}
+            </p>
+            <label htmlFor="quote-destination" className="mt-4 block text-sm font-medium text-slate-800 dark:text-slate-100">
+              Cleaning Opportunity
+            </label>
+            <select
+              id="quote-destination"
+              data-testid="quote-destination"
+              value={quotePicker.destination}
+              onChange={(e) =>
+                setQuotePicker((current) =>
+                  current
+                    ? { ...current, destination: e.target.value as CleaningOpportunityKind | '' }
+                    : current
+                )
+              }
+              className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)] dark:border-slate-600 dark:bg-slate-900 dark:text-white"
+            >
+              <option value="">Choose…</option>
+              {CLEANING_OPPORTUNITY_KINDS.map((kind) => (
+                <option key={kind} value={kind}>
+                  {CLEANING_OPPORTUNITY_LABELS[kind]}
+                </option>
+              ))}
+            </select>
+            <div className="mt-4 flex flex-wrap justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setQuotePicker(null)}
+                className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-800 hover:bg-slate-50 dark:border-slate-600 dark:text-slate-100 dark:hover:bg-slate-700"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={confirmQuotePicker}
+                disabled={!quotePicker.destination}
+                className="rounded-lg bg-[var(--brand-primary)] px-3 py-2 text-sm font-semibold text-white hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+                data-testid="confirm-quote-destination"
+              >
+                Continue to quote
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );

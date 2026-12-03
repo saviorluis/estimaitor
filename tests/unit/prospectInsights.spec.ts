@@ -237,8 +237,15 @@ test.describe('Storage compatibility with Phase 2 records', () => {
   });
 
   test('the estimate handoff is unchanged for Phase 2 records', () => {
-    const handoff = buildDraftEstimateHandoff(MINIMAL, new Date('2026-10-16T15:00:00.000Z'));
-    expect(handoff).toMatchObject({ projectStreet: '9 Oak Ave', projectCity: 'High Point', projectState: 'NC', projectZip: '27262', notes: '' });
+    const handoff = buildDraftEstimateHandoff(MINIMAL, 'window_cleaning', new Date('2026-10-16T15:00:00.000Z'));
+    expect(handoff).toMatchObject({
+      destination: 'window_cleaning',
+      projectStreet: '9 Oak Ave',
+      projectCity: 'High Point',
+      projectState: 'NC',
+      projectZip: '27262',
+      notes: '',
+    });
     expect(handoff).not.toHaveProperty('windowCountReference');
   });
 });

@@ -101,6 +101,36 @@ export type Prospect = PropertyProspect | ConstructionProspect;
 export const MANUAL_PROPERTY_TYPES = ['residential', 'commercial', 'construction', 'unclassified'] as const;
 export type ManualPropertyType = (typeof MANUAL_PROPERTY_TYPES)[number];
 
+/**
+ * Coarse quote destination / future map-preview key.
+ * Distinct from propertyType, researchProjectType, and estimator CleaningType subtypes.
+ */
+export const CLEANING_OPPORTUNITY_KINDS = [
+  'window_cleaning',
+  'final_cleaning',
+  'vct_only',
+  'pressure_washing',
+  'janitorial',
+] as const;
+export type CleaningOpportunityKind = (typeof CLEANING_OPPORTUNITY_KINDS)[number];
+export const CLEANING_OPPORTUNITY_LABELS: Record<CleaningOpportunityKind, string> = {
+  window_cleaning: 'Window cleaning',
+  final_cleaning: 'Final / post-construction cleaning',
+  vct_only: 'VCT only',
+  pressure_washing: 'Pressure washing',
+  janitorial: 'Janitorial contract',
+};
+
+/**
+ * Extensible Cleaning Opportunity storage. This milestone uses `primary` only;
+ * `additional` is reserved so the schema is not a dead-end single enum.
+ */
+export interface CleaningOpportunities {
+  primary: CleaningOpportunityKind;
+  /** Reserved for later multi-service prospects; unused/empty this milestone. */
+  additional?: CleaningOpportunityKind[];
+}
+
 /** Only 'verified' means a person confirmed the count; every other level is an estimate. */
 export const COUNT_CONFIDENCES = ['low', 'medium', 'high', 'verified'] as const;
 export type CountConfidence = (typeof COUNT_CONFIDENCES)[number];
@@ -202,6 +232,11 @@ export interface ManualProspect {
    * and from estimator cleaning type. Free-text or known estimator ProjectType strings; never applied as pricing.
    */
   researchProjectType?: string;
+  /**
+   * Cleaning Opportunity (UI label). Primary quote destination / map-preview key.
+   * Absent on legacy prospects. Final-clean subtypes are never stored here.
+   */
+  cleaningOpportunities?: CleaningOpportunities;
   /** Present when dataOrigin is 'import'. */
   importMeta?: ImportMeta;
   createdAt: string;

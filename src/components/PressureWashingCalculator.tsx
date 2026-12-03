@@ -1,10 +1,15 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useForm, SubmitHandler } from 'react-hook-form';
 import { FormData, EstimateData } from '@/lib/types';
 import { calculateEstimate } from '@/lib/estimator';
 import { useCompanySettings } from '@/contexts/CompanySettingsContext';
+import {
+  pressureWashValuesFromHandoff,
+  takeDraftEstimateHandoffIf,
+  type DraftEstimateHandoff,
+} from '@/lib/prospects/estimateHandoff';
 
 interface PressureWashingCalculatorProps {
   onEstimateCalculated: (data: EstimateData, formValues: FormData) => void;
@@ -55,8 +60,10 @@ const defaultFormData = (overrides: Partial<FormData>): FormData => ({
 export default function PressureWashingCalculator({ onEstimateCalculated }: PressureWashingCalculatorProps) {
   const { salesTaxRate } = useCompanySettings();
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [prospectDraft, setProspectDraft] = useState<DraftEstimateHandoff | null>(null);
+  const hydrated = useRef(false);
 
-  const { register, handleSubmit, watch, formState: { errors } } = useForm<PressureWashingFormValues>({
+  const { register, handleSubmit, watch, reset, formState: { errors } } = useForm<PressureWashingFormValues>({
     defaultValues: {
       pressureWashingArea: 2000,
       pressureWashingType: 'soft_wash',
@@ -68,6 +75,27 @@ export default function PressureWashingCalculator({ onEstimateCalculated }: Pres
       projectName: ''
     }
   });
+
+  useEffect(() => {
+    if (hydrated.current) return;
+    hydrated.current = true;
+    const draft = takeDraftEstimateHandoffIf(window.localStorage, (h) => h.destination === 'pressure_washing');
+    if (!draft) return;
+    const seeds = pressureWashValuesFromHandoff(draft);
+    reset({
+      // Area is not invented from the prospect — contractor enters washable exterior sq ft.
+      pressureWashingArea: '' as unknown as number,
+      pressureWashingType: 'soft_wash',
+      needsChimneyWash: false,
+      chimneyCount: 1,
+      distanceFromOffice:
+        seeds.distanceFromOffice !== undefined ? seeds.distanceFromOffice : ('' as unknown as number),
+      applyMarkup: true,
+      clientName: seeds.clientName || '',
+      projectName: seeds.projectName || '',
+    });
+    setProspectDraft(draft);
+  }, [reset]);
 
   const formValues = watch();
 
@@ -81,7 +109,9 @@ export default function PressureWashingCalculator({ onEstimateCalculated }: Pres
       distanceFromOffice: data.distanceFromOffice,
       applyMarkup: data.applyMarkup,
       clientName: data.clientName,
-      projectName: data.projectName
+      projectName: data.projectName,
+      isProspectDraft: Boolean(prospectDraft),
+      prospectId: prospectDraft?.prospectId,
     });
     const estimate = calculateEstimate(formData, salesTaxRate);
     onEstimateCalculated(estimate, formData);
@@ -94,6 +124,19 @@ export default function PressureWashingCalculator({ onEstimateCalculated }: Pres
       <p className="text-sm text-gray-600 dark:text-gray-400 mb-6">
         Enter building exterior (washable) sq ft and service type for the actual price. Per sq ft options are the true price structure; daily rate is kept as a reference for commercial subcontract bids.
       </p>
+
+      {prospectDraft && (
+        <section
+          className="mb-6 rounded-lg border border-sky-300 bg-sky-50 p-4 text-sm text-sky-950 dark:border-sky-700 dark:bg-sky-950 dark:text-sky-100"
+          data-testid="prospect-draft-banner"
+        >
+          <h3 className="font-semibold">Draft from prospect: {prospectDraft.prospectLabel}</h3>
+          <p className="mt-1">
+            Identity fields are filled from the prospect. Wash area and service type stay blank of invented values —
+            enter them here. Not a signed contract.
+          </p>
+        </section>
+      )}
 
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-5">
         <div>

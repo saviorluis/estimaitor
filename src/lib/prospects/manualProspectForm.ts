@@ -1,10 +1,12 @@
 import { US_STATES } from '@/lib/salesTax';
 import {
+  CLEANING_OPPORTUNITY_KINDS,
   COUNT_CONFIDENCES,
   MANUAL_PROPERTY_TYPES,
   MANUAL_SOURCE_TYPES,
   PROSPECT_STATUSES,
   type AnyProspect,
+  type CleaningOpportunityKind,
   type CountConfidence,
   type ManualPropertyType,
   type ManualProspect,
@@ -20,6 +22,8 @@ export interface ProspectDraft {
   state: string;
   zip: string;
   propertyType: ManualPropertyType | '';
+  /** Primary Cleaning Opportunity only; blank means unset. */
+  cleaningOpportunity: CleaningOpportunityKind | '';
   windowCount: string;
   countConfidence: CountConfidence | '';
   sourceType: ManualSourceType | '';
@@ -69,6 +73,7 @@ export function emptyDraft(today: string = localIsoDate()): ProspectDraft {
     state: 'NC',
     zip: '',
     propertyType: '',
+    cleaningOpportunity: '',
     windowCount: '',
     countConfidence: '',
     sourceType: '',
@@ -101,6 +106,7 @@ export function draftFromProspect(p: ManualProspect): ProspectDraft {
     state: p.address.state,
     zip: p.address.zip,
     propertyType: p.propertyType,
+    cleaningOpportunity: p.cleaningOpportunities?.primary || '',
     windowCount: str(p.windowCount),
     countConfidence: p.countConfidence || '',
     sourceType: p.source.type,
@@ -194,6 +200,15 @@ export function validateDraft(draft: ProspectDraft, today: string = localIsoDate
     errors.propertyType = 'Choose a property type (or Unclassified if not known yet).';
   }
 
+  let cleaningOpportunities: ManualProspectFields['cleaningOpportunities'];
+  if (draft.cleaningOpportunity) {
+    if (!CLEANING_OPPORTUNITY_KINDS.includes(draft.cleaningOpportunity as CleaningOpportunityKind)) {
+      errors.cleaningOpportunity = 'Choose a Cleaning Opportunity, or leave blank.';
+    } else {
+      cleaningOpportunities = { primary: draft.cleaningOpportunity as CleaningOpportunityKind };
+    }
+  }
+
   // Window count is optional, but a count without a confidence would read as more certain than it is.
   let windowCount: number | undefined;
   let countConfidence: CountConfidence | undefined;
@@ -274,6 +289,7 @@ export function validateDraft(draft: ProspectDraft, today: string = localIsoDate
       propertyType: draft.propertyType as ManualPropertyType,
       address: { line1: street, city, state: draft.state, zip },
       coordinates,
+      cleaningOpportunities,
       windowCount,
       countConfidence,
       source: { type: draft.sourceType as ManualSourceType, url: sourceUrl || undefined, note: sourceNote || undefined },
