@@ -87,7 +87,15 @@ function useSize<T extends HTMLElement>() {
   return [ref, size] as const;
 }
 
-export default function SampleMap({ markers, selectedId, highlightedId, onSelect, onHighlight, ariaLabel }: MapAdapterProps) {
+export default function SampleMap({
+  markers,
+  selectedId,
+  highlightedId,
+  onSelect,
+  onHighlight,
+  ariaLabel,
+  showPriceEstimates = false,
+}: MapAdapterProps) {
   const [ref, { width, height }] = useSize<HTMLDivElement>();
   const [zoom, setZoom] = useState(MIN_ZOOM);
   const [pan, setPan] = useState({ x: 0, y: 0 });
@@ -247,14 +255,15 @@ export default function SampleMap({ markers, selectedId, highlightedId, onSelect
           const size = selected ? 38 : highlighted ? 34 : 28;
           const manual = m.origin === 'manual';
           const preview = m.pricePreview;
-          const previewReady = preview?.status === 'ready';
+          const previewReady = preview?.status === 'ready' && typeof preview.amount === 'number' && Number.isFinite(preview.amount);
           const previewIncomplete = preview?.status === 'incomplete';
-          const previewAmount =
-            previewReady && typeof preview.amount === 'number'
-              ? preview.amount.toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 })
-              : null;
+          // Price labels only when the map toggle is on — never invent $ for incomplete/unavailable.
+          const showPriceLabel = showPriceEstimates && previewReady;
+          const previewAmount = showPriceLabel
+            ? preview.amount.toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 })
+            : null;
           const name = `${m.label}${manual ? ' (your data)' : ''}${m.saved ? ' (saved lead)' : ''}${
-            previewAmount ? `, estimate preview ${previewAmount}` : previewIncomplete ? ', estimate preview incomplete' : ''
+            previewAmount ? `, estimate preview ${previewAmount}` : showPriceEstimates && previewIncomplete ? ', estimate preview incomplete' : ''
           }`;
           return (
             <div
@@ -271,6 +280,7 @@ export default function SampleMap({ markers, selectedId, highlightedId, onSelect
                 data-highlighted={highlighted ? 'true' : undefined}
                 data-price-preview={preview?.status || 'none'}
                 data-price-amount={previewReady ? String(Math.round(preview.amount)) : undefined}
+                data-price-visible={showPriceLabel ? 'true' : 'false'}
                 onClick={() => onSelect(m.id)}
                 onMouseEnter={() => onHighlight(m.id)}
                 onMouseLeave={() => onHighlight(null)}
@@ -278,12 +288,12 @@ export default function SampleMap({ markers, selectedId, highlightedId, onSelect
                 onBlur={() => onHighlight(null)}
                 className={`relative flex items-center justify-center ${manual ? 'rounded-md' : 'rounded-full'} border-2 border-white shadow-md transition-all motion-reduce:transition-none focus:outline-none focus-visible:ring-4 focus-visible:ring-[var(--brand-primary)] dark:border-slate-900 ${
                   selected ? 'ring-4 ring-[var(--brand-primary)]' : ''
-                } ${previewIncomplete ? 'opacity-80' : ''}`}
+                }`}
                 style={{
                   width: size,
                   height: size,
+                  // Always service-type / property-tone colors — never a generic price fill.
                   backgroundColor: colors.fill,
-                  borderStyle: previewIncomplete ? 'dashed' : undefined,
                 }}
               >
                 <Icon className="h-4 w-4" style={{ color: colors.icon }} aria-hidden="true" />
@@ -297,7 +307,7 @@ export default function SampleMap({ markers, selectedId, highlightedId, onSelect
                 <span
                   aria-hidden="true"
                   data-testid="marker-price-chip"
-                  className="pointer-events-none absolute left-1/2 bottom-full mb-1 -translate-x-1/2 whitespace-nowrap rounded bg-emerald-800 px-1.5 py-0.5 text-[10px] font-semibold text-white shadow dark:bg-emerald-200 dark:text-emerald-950"
+                  className="pointer-events-none absolute left-1/2 bottom-full mb-1 -translate-x-1/2 whitespace-nowrap rounded bg-slate-900/90 px-1.5 py-0.5 text-[10px] font-semibold text-white shadow dark:bg-white/95 dark:text-slate-900"
                 >
                   {previewAmount}
                 </span>
@@ -308,7 +318,7 @@ export default function SampleMap({ markers, selectedId, highlightedId, onSelect
                   className="pointer-events-none absolute left-1/2 top-full mt-1 -translate-x-1/2 whitespace-nowrap rounded-md bg-slate-900 px-2 py-1 text-xs font-medium text-white shadow dark:bg-white dark:text-slate-900"
                 >
                   {m.label}
-                  {previewAmount ? ` · ${previewAmount}` : previewIncomplete ? ' · needs inputs' : ''}
+                  {previewAmount ? ` · ${previewAmount}` : showPriceEstimates && previewIncomplete ? ' · needs inputs' : ''}
                 </span>
               )}
             </div>

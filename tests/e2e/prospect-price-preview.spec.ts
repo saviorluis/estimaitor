@@ -1,6 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import type { ManualProspect } from '../../src/lib/prospects/types';
 import { prospectPricePreview } from '../../src/lib/prospects/pricePreview';
+import { TONE_MARKER } from '../../src/components/prospects/styles';
 
 const PROSPECTS_KEY = 'estimaitor_pi_prospects_v1';
 
@@ -23,6 +24,7 @@ function record(overrides: Partial<ManualProspect> & { id: string }): ManualPros
 }
 
 const detail = (page: Page) => page.getByTestId('prospect-detail');
+const priceToggle = (page: Page) => page.getByTestId('show-price-estimates');
 
 async function seed(page: Page, records: ManualProspect[], id: string) {
   await page.goto('/prospects');
@@ -41,7 +43,7 @@ async function seed(page: Page, records: ManualProspect[], id: string) {
 }
 
 test.describe('Prospect calculator price preview (Stage A)', () => {
-  test('ready window prospect shows calculator amount on detail and marker data', async ({ page }) => {
+  test('detail shows live calculator amount; map prices stay off until toggled', async ({ page }) => {
     const ready = record({
       id: 'mp-ready-window',
       cleaningOpportunities: { primary: 'window_cleaning' },
@@ -58,40 +60,65 @@ test.describe('Prospect calculator price preview (Stage A)', () => {
 
     await seed(page, [ready], 'mp-ready-window');
 
+    // Detail always calculates from the live calculator (not the research band).
     const preview = detail(page).getByTestId('estimate-price-preview');
     await expect(preview).toHaveAttribute('data-preview-status', 'ready');
     const amountText = await detail(page).getByTestId('estimate-preview-amount').innerText();
     const shown = Number(amountText.replace(/[^0-9.]/g, ''));
     expect(shown).toBe(Math.round(expected.amount!));
-
-    // Research band stays separate and is not the calculator figure.
     await expect(detail(page).getByTestId('preliminary-price')).toContainText('$100');
     await expect(detail(page).getByTestId('preliminary-price')).toContainText('$200');
 
     const marker = page.locator('[data-marker-id="mp-ready-window"]');
     await expect(marker).toHaveAttribute('data-price-preview', 'ready');
     await expect(marker).toHaveAttribute('data-price-amount', String(Math.round(expected.amount!)));
+
+    // Toggle defaults OFF: no price chip; pin keeps commercial tone color.
+    await expect(priceToggle(page)).not.toBeChecked();
+    await expect(page.getByTestId('marker-price-chip')).toHaveCount(0);
+    await expect(marker).toHaveAttribute('data-price-visible', 'false');
+    await expect(marker).toHaveCSS('background-color', 'rgb(79, 70, 229)'); // TONE_MARKER.commercial.fill #4f46e5
+    expect(TONE_MARKER.commercial.fill).toBe('#4f46e5');
+
+    // Toggle ON: ready price label appears; fill stays service-type color (not a generic price green).
+    await priceToggle(page).check();
+    await expect(priceToggle(page)).toBeChecked();
+    await expect(marker).toHaveAttribute('data-price-visible', 'true');
+    await expect(page.getByTestId('marker-price-chip')).toHaveCount(1);
+    await expect(page.getByTestId('marker-price-chip')).toContainText(
+      Math.round(expected.amount!).toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 })
+    );
+    await expect(marker).toHaveCSS('background-color', 'rgb(79, 70, 229)');
+
+    // Toggle OFF again hides chips without changing tone color.
+    await priceToggle(page).uncheck();
+    await expect(page.getByTestId('marker-price-chip')).toHaveCount(0);
+    await expect(marker).toHaveAttribute('data-price-visible', 'false');
+    await expect(marker).toHaveCSS('background-color', 'rgb(79, 70, 229)');
   });
 
-  test('incomplete window prospect lists missing inputs and marks the pin incomplete', async ({ page }) => {
+  test('incomplete prospects never show a dollar chip even when prices are on', async ({ page }) => {
     const incomplete = record({
       id: 'mp-incomplete-window',
       cleaningOpportunities: { primary: 'window_cleaning' },
       windowCount: 40,
       countConfidence: 'low',
-      // research total only — no explicit split / sides / distance
     });
     await seed(page, [incomplete], 'mp-incomplete-window');
 
-    const preview = detail(page).getByTestId('estimate-price-preview');
-    await expect(preview).toHaveAttribute('data-preview-status', 'incomplete');
+    await expect(detail(page).getByTestId('estimate-price-preview')).toHaveAttribute('data-preview-status', 'incomplete');
     await expect(detail(page).getByTestId('estimate-preview-missing')).toContainText(/window-count split/i);
     await expect(detail(page).getByTestId('estimate-preview-amount')).toHaveCount(0);
 
-    await expect(page.locator('[data-marker-id="mp-incomplete-window"]')).toHaveAttribute(
-      'data-price-preview',
-      'incomplete'
-    );
+    const marker = page.locator('[data-marker-id="mp-incomplete-window"]');
+    await expect(marker).toHaveAttribute('data-price-preview', 'incomplete');
+    await expect(marker).not.toHaveAttribute('data-price-amount');
+    await expect(page.getByTestId('marker-price-chip')).toHaveCount(0);
+
+    await priceToggle(page).check();
+    await expect(page.getByTestId('marker-price-chip')).toHaveCount(0);
+    await expect(marker).toHaveAttribute('data-price-visible', 'false');
+    await expect(marker).toHaveCSS('background-color', 'rgb(79, 70, 229)');
   });
 
   test('final cleaning primary stays unavailable for Stage A preview', async ({ page }) => {
@@ -113,6 +140,10 @@ test.describe('Prospect calculator price preview (Stage A)', () => {
     );
     await expect(detail(page).getByTestId('estimate-price-preview')).toContainText(/not available yet/i);
     await expect(detail(page).getByTestId('estimate-preview-amount')).toHaveCount(0);
+
+    await priceToggle(page).check();
+    await expect(page.getByTestId('marker-price-chip')).toHaveCount(0);
+    await expect(page.locator('[data-marker-id="mp-final"]')).toHaveAttribute('data-price-visible', 'false');
   });
 
   test('Make Quote still opens from a ready preview prospect', async ({ page }) => {

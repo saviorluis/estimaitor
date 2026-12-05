@@ -114,6 +114,8 @@ export default function ProspectsExplorer() {
   const manual = useManualProspects();
   const isDesktop = useIsDesktop();
   const [highlightedId, setHighlightedId] = useState<string | null>(null);
+  /** Map-only: calculator price labels. Default off so pins stay service-type colored. */
+  const [showPriceEstimates, setShowPriceEstimates] = useState(false);
   const [handoffError, setHandoffError] = useState<string | null>(null);
   const [csvImportOpen, setCsvImportOpen] = useState(false);
   const [quotePicker, setQuotePicker] = useState<{
@@ -512,7 +514,25 @@ export default function ProspectsExplorer() {
         onSelect={select}
         onHighlight={setHighlightedId}
         ariaLabel="Schematic map of prospects"
+        showPriceEstimates={showPriceEstimates}
       />
+      <div className="absolute bottom-3 right-3 z-40 rounded-lg border border-slate-200 bg-white/95 px-3 py-2 shadow-sm dark:border-slate-700 dark:bg-slate-800/95">
+        <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-slate-800 dark:text-slate-100">
+          <input
+            type="checkbox"
+            checked={showPriceEstimates}
+            onChange={(e) => setShowPriceEstimates(e.target.checked)}
+            className="h-3.5 w-3.5 rounded border-slate-300 text-[var(--brand-primary)] focus:ring-[var(--brand-primary)]"
+            data-testid="show-price-estimates"
+          />
+          Show Price Estimates
+        </label>
+        <p className="mt-1 max-w-[11rem] text-[10px] leading-snug text-slate-600 dark:text-slate-300">
+          {showPriceEstimates
+            ? 'Ready calculator totals only. Pins keep property-type colors.'
+            : 'Off by default. Pins stay property-type colored.'}
+        </p>
+      </div>
       {ready && unmappedCount > 0 && (
         <p
           className="absolute left-3 top-3 z-40 max-w-[calc(100%-5rem)] rounded-lg bg-white/95 px-3 py-2 text-xs text-slate-800 shadow-sm dark:bg-slate-800/95 dark:text-slate-100"

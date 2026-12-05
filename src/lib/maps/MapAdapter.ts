@@ -33,6 +33,11 @@ export interface MapAdapterProps {
   onHighlight: (id: string | null) => void;
   /** Visible map name for screen readers, e.g. "Sample map of prospects" */
   ariaLabel: string;
+  /**
+   * When true, show calculator price labels on ready markers.
+   * Default / omitted is off — markers keep service-type colors only; never invent $.
+   */
+  showPriceEstimates?: boolean;
 }
 
 export type MapAdapter = ComponentType<MapAdapterProps>;
