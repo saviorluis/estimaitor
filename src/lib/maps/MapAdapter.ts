@@ -1,4 +1,5 @@
 import type { ComponentType } from 'react';
+import type { MarkerPricePreview } from '@/lib/prospects/pricePreview';
 
 /**
  * The only contract the Prospects page has with a map. A vendor map (e.g. Mapbox, once approved)
@@ -17,6 +18,11 @@ export interface MapMarker {
   saved?: boolean;
   /** 'manual' for prospects you entered; sample markers are drawn differently so the two never blur. */
   origin?: 'sample' | 'manual';
+  /**
+   * Optional calculator preview for future / SampleMap price labels.
+   * Ephemeral — never stored on the prospect. `none` when unavailable or sample data.
+   */
+  pricePreview?: MarkerPricePreview;
 }
 
 export interface MapAdapterProps {

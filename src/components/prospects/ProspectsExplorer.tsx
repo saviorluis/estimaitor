@@ -25,6 +25,7 @@ import {
   quoteHandoffBlockReason,
   writeDraftEstimateHandoff,
 } from '@/lib/prospects/estimateHandoff';
+import { markerPricePreviewFromProspect } from '@/lib/prospects/pricePreview';
 import { NEXT_ACTIONS, countNextActions, countStatuses, localDate } from '@/lib/prospects/insights';
 import { draftFromProspect, emptyDraft } from '@/lib/prospects/manualProspectForm';
 import { loadProspects } from '@/lib/prospects/repository';
@@ -241,6 +242,7 @@ export default function ProspectsExplorer() {
           tone: getSegment(p),
           saved: leads.savedIds.has(p.id),
           origin: p.kind === 'manual' ? ('manual' as const) : ('sample' as const),
+          pricePreview: p.kind === 'manual' ? markerPricePreviewFromProspect(p) : { status: 'none' as const },
         },
       ];
     });

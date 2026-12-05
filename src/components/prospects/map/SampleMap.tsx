@@ -246,7 +246,16 @@ export default function SampleMap({ markers, selectedId, highlightedId, onSelect
           const colors = TONE_MARKER[m.tone];
           const size = selected ? 38 : highlighted ? 34 : 28;
           const manual = m.origin === 'manual';
-          const name = `${m.label}${manual ? ' (your data)' : ''}${m.saved ? ' (saved lead)' : ''}`;
+          const preview = m.pricePreview;
+          const previewReady = preview?.status === 'ready';
+          const previewIncomplete = preview?.status === 'incomplete';
+          const previewAmount =
+            previewReady && typeof preview.amount === 'number'
+              ? preview.amount.toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 })
+              : null;
+          const name = `${m.label}${manual ? ' (your data)' : ''}${m.saved ? ' (saved lead)' : ''}${
+            previewAmount ? `, estimate preview ${previewAmount}` : previewIncomplete ? ', estimate preview incomplete' : ''
+          }`;
           return (
             <div
               key={m.id}
@@ -260,6 +269,8 @@ export default function SampleMap({ markers, selectedId, highlightedId, onSelect
                 data-marker-id={m.id}
                 data-origin={manual ? 'manual' : 'sample'}
                 data-highlighted={highlighted ? 'true' : undefined}
+                data-price-preview={preview?.status || 'none'}
+                data-price-amount={previewReady ? String(Math.round(preview.amount)) : undefined}
                 onClick={() => onSelect(m.id)}
                 onMouseEnter={() => onHighlight(m.id)}
                 onMouseLeave={() => onHighlight(null)}
@@ -267,8 +278,13 @@ export default function SampleMap({ markers, selectedId, highlightedId, onSelect
                 onBlur={() => onHighlight(null)}
                 className={`relative flex items-center justify-center ${manual ? 'rounded-md' : 'rounded-full'} border-2 border-white shadow-md transition-all motion-reduce:transition-none focus:outline-none focus-visible:ring-4 focus-visible:ring-[var(--brand-primary)] dark:border-slate-900 ${
                   selected ? 'ring-4 ring-[var(--brand-primary)]' : ''
-                }`}
-                style={{ width: size, height: size, backgroundColor: colors.fill }}
+                } ${previewIncomplete ? 'opacity-80' : ''}`}
+                style={{
+                  width: size,
+                  height: size,
+                  backgroundColor: colors.fill,
+                  borderStyle: previewIncomplete ? 'dashed' : undefined,
+                }}
               >
                 <Icon className="h-4 w-4" style={{ color: colors.icon }} aria-hidden="true" />
                 {m.saved && (
@@ -277,12 +293,22 @@ export default function SampleMap({ markers, selectedId, highlightedId, onSelect
                   </span>
                 )}
               </button>
+              {previewAmount && (
+                <span
+                  aria-hidden="true"
+                  data-testid="marker-price-chip"
+                  className="pointer-events-none absolute left-1/2 bottom-full mb-1 -translate-x-1/2 whitespace-nowrap rounded bg-emerald-800 px-1.5 py-0.5 text-[10px] font-semibold text-white shadow dark:bg-emerald-200 dark:text-emerald-950"
+                >
+                  {previewAmount}
+                </span>
+              )}
               {(selected || highlighted) && (
                 <span
                   aria-hidden="true"
                   className="pointer-events-none absolute left-1/2 top-full mt-1 -translate-x-1/2 whitespace-nowrap rounded-md bg-slate-900 px-2 py-1 text-xs font-medium text-white shadow dark:bg-white dark:text-slate-900"
                 >
                   {m.label}
+                  {previewAmount ? ` · ${previewAmount}` : previewIncomplete ? ' · needs inputs' : ''}
                 </span>
               )}
             </div>

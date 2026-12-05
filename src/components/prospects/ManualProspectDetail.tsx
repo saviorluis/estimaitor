@@ -7,6 +7,7 @@ import { getSegment, prospectName } from '@/lib/prospects/filters';
 import { hasValidCoordinates } from '@/lib/prospects/insights';
 import type { StatusChange } from '@/lib/prospects/manualUpdates';
 import { primaryCleaningOpportunity } from '@/lib/prospects/estimateHandoff';
+import { prospectPricePreview } from '@/lib/prospects/pricePreview';
 import {
   CLEANING_OPPORTUNITY_LABELS,
   COUNT_CONFIDENCE_LABELS,
@@ -116,6 +117,7 @@ const ManualProspectDetail = forwardRef<HTMLHeadingElement, ManualProspectDetail
   const unverified = <p className={META}>Entered manually · not verified</p>;
   const quoteBlockReason = quoteHandoffBlockReason(prospect);
   const primaryOpportunity = primaryCleaningOpportunity(prospect);
+  const pricePreview = prospectPricePreview(prospect);
 
   const remove = () => {
     const result = onDelete();
@@ -304,6 +306,56 @@ const ManualProspectDetail = forwardRef<HTMLHeadingElement, ManualProspectDetail
         </div>
       </dl>
 
+      {pricePreview.status === 'ready' && pricePreview.amount !== undefined && (
+        <section
+          aria-labelledby="estimate-preview-heading"
+          className="rounded-xl border border-emerald-300 bg-emerald-50 p-3 dark:border-emerald-700 dark:bg-emerald-950"
+          data-testid="estimate-price-preview"
+          data-preview-status="ready"
+        >
+          <h3 id="estimate-preview-heading" className="text-sm font-semibold text-emerald-950 dark:text-emerald-100">
+            Calculated estimate preview · not a customer quote
+          </h3>
+          <p className="mt-1 text-lg font-semibold text-slate-900 dark:text-white" data-testid="estimate-preview-amount">
+            {formatDollars(pricePreview.amount)}
+          </p>
+          <p className="text-xs text-emerald-950 dark:text-emerald-100">
+            From the window calculator with known prospect inputs (markup and tax included). Confirm in Make Quote
+            before sending anything to a customer.
+          </p>
+        </section>
+      )}
+
+      {pricePreview.status === 'incomplete' && (
+        <section
+          aria-labelledby="estimate-preview-incomplete-heading"
+          className="rounded-xl border border-slate-300 bg-slate-50 p-3 dark:border-slate-600 dark:bg-slate-900"
+          data-testid="estimate-price-preview"
+          data-preview-status="incomplete"
+        >
+          <h3 id="estimate-preview-incomplete-heading" className="text-sm font-semibold text-slate-900 dark:text-white">
+            Needs inputs for preview
+          </h3>
+          <p className="mt-1 text-xs text-slate-700 dark:text-slate-200">
+            A calculator estimate appears only when the Cleaning Opportunity already has the inputs it needs — never
+            invented measurements or prices.
+          </p>
+          {pricePreview.missing && pricePreview.missing.length > 0 && (
+            <ul className="mt-2 list-disc space-y-0.5 pl-5 text-sm text-slate-800 dark:text-slate-100" data-testid="estimate-preview-missing">
+              {pricePreview.missing.map((item) => (
+                <li key={item}>{item}</li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
+
+      {pricePreview.status === 'unavailable' && (
+        <p className="text-xs text-slate-600 dark:text-slate-300" data-testid="estimate-price-preview" data-preview-status="unavailable">
+          {pricePreview.label}
+        </p>
+      )}
+
       {prospect.preliminaryPrice && (
         <section aria-labelledby="price-heading" className="rounded-xl border border-amber-300 bg-amber-50 p-3 dark:border-amber-700 dark:bg-amber-950" data-testid="preliminary-price">
           <h3 id="price-heading" className="text-sm font-semibold text-amber-950 dark:text-amber-100">
@@ -312,14 +364,9 @@ const ManualProspectDetail = forwardRef<HTMLHeadingElement, ManualProspectDetail
           <p className="mt-1 text-lg font-semibold text-slate-900 dark:text-white">
             {formatDollars(prospect.preliminaryPrice.low)} – {formatDollars(prospect.preliminaryPrice.high)}
           </p>
-          <p className="text-xs text-amber-950 dark:text-amber-100">Your research figure. Price the job in the estimator before quoting.</p>
+          <p className="text-xs text-amber-950 dark:text-amber-100">Your research figure. Not from the calculator. Price the job in the estimator before quoting.</p>
         </section>
       )}
-
-      <p className="text-xs text-slate-600 dark:text-slate-300" data-testid="price-preview-note">
-        Map price preview (later): a number appears only when this Cleaning Opportunity already has the inputs the
-        calculator needs — never invented measurements or prices.
-      </p>
 
       <NoteSection id="internal-notes-heading" title="Internal notes" text={prospect.internalNotes} />
       <NoteSection id="access-heading" title="Access and job complexity" text={prospect.accessNotes} />
