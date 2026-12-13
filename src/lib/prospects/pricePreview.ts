@@ -21,8 +21,18 @@ export type PricePreviewStatus = 'ready' | 'incomplete' | 'unavailable';
 /** Compact shape for MapMarker / future pin labels. */
 export type MarkerPricePreview =
   | { status: 'ready'; amount: number }
-  | { status: 'incomplete' }
+  | { status: 'incomplete'; missing?: string[] }
   | { status: 'none' };
+
+/** Map empty-state copy when price estimates are on but no visible pin is ready. */
+export const PRICE_ESTIMATES_EMPTY_STATE =
+  'No price estimates available yet. Properties need the required measurements and opportunity details before an estimate can appear.';
+
+/** Non-dollar chip for window-eligible pins that still need calculator inputs. */
+export const NEEDS_MEASUREMENTS_LABEL = 'Needs measurements';
+
+/** Non-dollar chip for sample/demo pins (never calculator-priced). */
+export const DEMO_NOT_PRICED_LABEL = 'Demo · not priced';
 
 export interface ProspectPricePreview {
   status: PricePreviewStatus;
@@ -129,6 +139,10 @@ export function markerPricePreviewFromProspect(prospect: ManualProspect): Marker
   if (preview.status === 'ready' && typeof preview.amount === 'number' && Number.isFinite(preview.amount)) {
     return { status: 'ready', amount: preview.amount };
   }
-  if (preview.status === 'incomplete') return { status: 'incomplete' };
+  if (preview.status === 'incomplete') {
+    return preview.missing && preview.missing.length > 0
+      ? { status: 'incomplete', missing: preview.missing }
+      : { status: 'incomplete' };
+  }
   return { status: 'none' };
 }

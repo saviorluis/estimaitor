@@ -3,6 +3,9 @@ import { calculateEstimate } from '../../src/lib/estimator';
 import { SALES_TAX_RATE } from '../../src/lib/salesTax';
 import { WINDOW_QUOTE_INPUTS } from '../../src/lib/prospects/estimateHandoff';
 import {
+  DEMO_NOT_PRICED_LABEL,
+  NEEDS_MEASUREMENTS_LABEL,
+  PRICE_ESTIMATES_EMPTY_STATE,
   markerPricePreviewFromProspect,
   prospectPricePreview,
 } from '../../src/lib/prospects/pricePreview';
@@ -96,7 +99,21 @@ test.describe('prospectPricePreview (Stage A window only)', () => {
     expect(preview.status).toBe('incomplete');
     expect(preview.missing).toContain(WINDOW_QUOTE_INPUTS.windowSplit);
     expect(preview.amount).toBeUndefined();
-    expect(markerPricePreviewFromProspect(prospect)).toEqual({ status: 'incomplete' });
+    expect(markerPricePreviewFromProspect(prospect)).toEqual({
+      status: 'incomplete',
+      missing: preview.missing,
+    });
+  });
+
+  test('empty-state and non-dollar map labels stay fixed copy (no invented prices)', () => {
+    expect(PRICE_ESTIMATES_EMPTY_STATE).toBe(
+      'No price estimates available yet. Properties need the required measurements and opportunity details before an estimate can appear.'
+    );
+    expect(NEEDS_MEASUREMENTS_LABEL).toBe('Needs measurements');
+    expect(DEMO_NOT_PRICED_LABEL).toBe('Demo · not priced');
+    expect(PRICE_ESTIMATES_EMPTY_STATE).not.toMatch(/\$/);
+    expect(NEEDS_MEASUREMENTS_LABEL).not.toMatch(/\$/);
+    expect(DEMO_NOT_PRICED_LABEL).not.toMatch(/\$/);
   });
 
   test('lists each missing window input when primary is window_cleaning', () => {

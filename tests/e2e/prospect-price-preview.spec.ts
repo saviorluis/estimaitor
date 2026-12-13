@@ -1,6 +1,11 @@
 import { test, expect, type Page } from '@playwright/test';
 import type { ManualProspect } from '../../src/lib/prospects/types';
-import { prospectPricePreview } from '../../src/lib/prospects/pricePreview';
+import {
+  DEMO_NOT_PRICED_LABEL,
+  NEEDS_MEASUREMENTS_LABEL,
+  PRICE_ESTIMATES_EMPTY_STATE,
+  prospectPricePreview,
+} from '../../src/lib/prospects/pricePreview';
 import { TONE_MARKER } from '../../src/components/prospects/styles';
 
 const PROSPECTS_KEY = 'estimaitor_pi_prospects_v1';
@@ -73,14 +78,16 @@ test.describe('Prospect calculator price preview (Stage A)', () => {
     await expect(marker).toHaveAttribute('data-price-preview', 'ready');
     await expect(marker).toHaveAttribute('data-price-amount', String(Math.round(expected.amount!)));
 
-    // Toggle defaults OFF: no price chip; pin keeps commercial tone color.
+    // Toggle defaults OFF: no price chip / empty state; pin keeps commercial tone color.
     await expect(priceToggle(page)).not.toBeChecked();
     await expect(page.getByTestId('marker-price-chip')).toHaveCount(0);
+    await expect(page.getByTestId('price-estimates-empty-state')).toHaveCount(0);
+    await expect(page.getByTestId('marker-needs-measurements')).toHaveCount(0);
     await expect(marker).toHaveAttribute('data-price-visible', 'false');
     await expect(marker).toHaveCSS('background-color', 'rgb(79, 70, 229)'); // TONE_MARKER.commercial.fill #4f46e5
     expect(TONE_MARKER.commercial.fill).toBe('#4f46e5');
 
-    // Toggle ON: ready price label appears; fill stays service-type color (not a generic price green).
+    // Toggle ON: ready price label appears; empty state stays hidden; fill stays service-type color.
     await priceToggle(page).check();
     await expect(priceToggle(page)).toBeChecked();
     await expect(marker).toHaveAttribute('data-price-visible', 'true');
@@ -88,16 +95,19 @@ test.describe('Prospect calculator price preview (Stage A)', () => {
     await expect(page.getByTestId('marker-price-chip')).toContainText(
       Math.round(expected.amount!).toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 })
     );
+    await expect(page.getByTestId('price-estimates-empty-state')).toHaveCount(0);
+    await expect(page.getByTestId('marker-needs-measurements')).toHaveCount(0);
     await expect(marker).toHaveCSS('background-color', 'rgb(79, 70, 229)');
 
-    // Toggle OFF again hides chips without changing tone color.
+    // Toggle OFF again hides chips / empty state without changing tone color.
     await priceToggle(page).uncheck();
     await expect(page.getByTestId('marker-price-chip')).toHaveCount(0);
+    await expect(page.getByTestId('price-estimates-empty-state')).toHaveCount(0);
     await expect(marker).toHaveAttribute('data-price-visible', 'false');
     await expect(marker).toHaveCSS('background-color', 'rgb(79, 70, 229)');
   });
 
-  test('incomplete prospects never show a dollar chip even when prices are on', async ({ page }) => {
+  test('incomplete prospects show Needs measurements (never a dollar) when prices are on', async ({ page }) => {
     const incomplete = record({
       id: 'mp-incomplete-window',
       cleaningOpportunities: { primary: 'window_cleaning' },
@@ -114,11 +124,48 @@ test.describe('Prospect calculator price preview (Stage A)', () => {
     await expect(marker).toHaveAttribute('data-price-preview', 'incomplete');
     await expect(marker).not.toHaveAttribute('data-price-amount');
     await expect(page.getByTestId('marker-price-chip')).toHaveCount(0);
+    await expect(page.getByTestId('marker-needs-measurements')).toHaveCount(0);
+    await expect(page.getByTestId('price-estimates-empty-state')).toHaveCount(0);
 
     await priceToggle(page).check();
     await expect(page.getByTestId('marker-price-chip')).toHaveCount(0);
     await expect(marker).toHaveAttribute('data-price-visible', 'false');
+    await expect(page.getByTestId('marker-needs-measurements')).toHaveCount(1);
+    await expect(page.getByTestId('marker-needs-measurements')).toHaveText(NEEDS_MEASUREMENTS_LABEL);
+    await expect(page.getByTestId('marker-needs-measurements')).toHaveAttribute('title', /window-count split/i);
+    await expect(page.getByTestId('price-estimates-empty-state')).toHaveText(PRICE_ESTIMATES_EMPTY_STATE);
     await expect(marker).toHaveCSS('background-color', 'rgb(79, 70, 229)');
+
+    await priceToggle(page).uncheck();
+    await expect(page.getByTestId('marker-needs-measurements')).toHaveCount(0);
+    await expect(page.getByTestId('price-estimates-empty-state')).toHaveCount(0);
+  });
+
+  test('toggle ON with zero ready estimates shows empty state; sample pins stay not priced', async ({ page }) => {
+    await page.goto('/prospects?view=map');
+    await expect(page.getByTestId('prospects-loading')).toHaveCount(0);
+    await expect(page.getByTestId('sample-map')).toBeVisible();
+
+    const sampleMarker = page.locator('[data-origin="sample"]').first();
+    await expect(sampleMarker).toBeVisible();
+    await expect(priceToggle(page)).not.toBeChecked();
+    await expect(page.getByTestId('price-estimates-empty-state')).toHaveCount(0);
+    await expect(page.getByTestId('marker-price-chip')).toHaveCount(0);
+    await expect(page.getByTestId('marker-demo-not-priced')).toHaveCount(0);
+
+    await priceToggle(page).check();
+    await expect(page.getByTestId('price-estimates-empty-state')).toHaveText(PRICE_ESTIMATES_EMPTY_STATE);
+    await expect(page.getByTestId('marker-price-chip')).toHaveCount(0);
+    await expect(page.getByTestId('marker-demo-not-priced').first()).toHaveText(DEMO_NOT_PRICED_LABEL);
+    await expect(page.getByText(/Sample demo pins are never priced/i)).toBeVisible();
+
+    // Sample pin fill stays property-type colored (not a price color).
+    await expect(sampleMarker).toHaveAttribute('data-price-visible', 'false');
+    await expect(sampleMarker).toHaveAttribute('data-price-preview', 'none');
+
+    await priceToggle(page).uncheck();
+    await expect(page.getByTestId('price-estimates-empty-state')).toHaveCount(0);
+    await expect(page.getByTestId('marker-demo-not-priced')).toHaveCount(0);
   });
 
   test('final cleaning primary stays unavailable for Stage A preview', async ({ page }) => {

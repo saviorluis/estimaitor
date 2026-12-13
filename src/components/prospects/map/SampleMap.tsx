@@ -3,6 +3,11 @@
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { Bookmark, Building2, CircleHelp, HardHat, Home, Maximize2, Minus, Plus } from 'lucide-react';
 import type { MapAdapterProps, MarkerTone } from '@/lib/maps/MapAdapter';
+import {
+  DEMO_NOT_PRICED_LABEL,
+  NEEDS_MEASUREMENTS_LABEL,
+  PRICE_ESTIMATES_EMPTY_STATE,
+} from '@/lib/prospects/pricePreview';
 import { TONE_LABELS, TONE_MARKER } from '../styles';
 
 /**
@@ -173,6 +178,11 @@ export default function SampleMap({
   };
   const ready = width > 0 && height > 0;
   const placed = ready ? spreadMarkers(markers.map((m) => ({ id: m.id, ...project(m.lat, m.lng) }))) : new Map();
+  const hasReadyPriceEstimate = markers.some((m) => {
+    const preview = m.pricePreview;
+    return preview?.status === 'ready' && typeof preview.amount === 'number' && Number.isFinite(preview.amount);
+  });
+  const showPriceEmptyState = showPriceEstimates && !hasReadyPriceEstimate;
 
   return (
     <div
@@ -257,14 +267,23 @@ export default function SampleMap({
           const preview = m.pricePreview;
           const previewReady = preview?.status === 'ready' && typeof preview.amount === 'number' && Number.isFinite(preview.amount);
           const previewIncomplete = preview?.status === 'incomplete';
+          const incompleteMissing =
+            previewIncomplete && preview.missing && preview.missing.length > 0 ? preview.missing : undefined;
           // Price labels only when the map toggle is on — never invent $ for incomplete/unavailable.
           const showPriceLabel = showPriceEstimates && previewReady;
+          const showNeedsMeasurements = showPriceEstimates && previewIncomplete;
+          const showDemoNotPriced = showPriceEstimates && !manual;
           const previewAmount = showPriceLabel
             ? preview.amount.toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 })
             : null;
-          const name = `${m.label}${manual ? ' (your data)' : ''}${m.saved ? ' (saved lead)' : ''}${
-            previewAmount ? `, estimate preview ${previewAmount}` : showPriceEstimates && previewIncomplete ? ', estimate preview incomplete' : ''
-          }`;
+          const statusNote = previewAmount
+            ? `, estimate preview ${previewAmount}`
+            : showNeedsMeasurements
+              ? `, ${NEEDS_MEASUREMENTS_LABEL}${incompleteMissing ? `: ${incompleteMissing.join('; ')}` : ''}`
+              : showDemoNotPriced
+                ? `, sample property ${DEMO_NOT_PRICED_LABEL}`
+                : '';
+          const name = `${m.label}${manual ? ' (your data)' : ' (sample demo)'}${m.saved ? ' (saved lead)' : ''}${statusNote}`;
           return (
             <div
               key={m.id}
@@ -281,6 +300,13 @@ export default function SampleMap({
                 data-price-preview={preview?.status || 'none'}
                 data-price-amount={previewReady ? String(Math.round(preview.amount)) : undefined}
                 data-price-visible={showPriceLabel ? 'true' : 'false'}
+                title={
+                  showNeedsMeasurements && incompleteMissing
+                    ? `${NEEDS_MEASUREMENTS_LABEL}: ${incompleteMissing.join('; ')}`
+                    : showDemoNotPriced
+                      ? 'Sample demo property — not a calculated price estimate'
+                      : undefined
+                }
                 onClick={() => onSelect(m.id)}
                 onMouseEnter={() => onHighlight(m.id)}
                 onMouseLeave={() => onHighlight(null)}
@@ -312,18 +338,53 @@ export default function SampleMap({
                   {previewAmount}
                 </span>
               )}
+              {showNeedsMeasurements && (
+                <span
+                  aria-hidden="true"
+                  data-testid="marker-needs-measurements"
+                  title={incompleteMissing ? incompleteMissing.join('; ') : NEEDS_MEASUREMENTS_LABEL}
+                  className="pointer-events-none absolute left-1/2 bottom-full mb-1 -translate-x-1/2 whitespace-nowrap rounded border border-dashed border-slate-500 bg-white/95 px-1.5 py-0.5 text-[10px] font-medium text-slate-700 shadow dark:border-slate-400 dark:bg-slate-800/95 dark:text-slate-100"
+                >
+                  {NEEDS_MEASUREMENTS_LABEL}
+                </span>
+              )}
+              {showDemoNotPriced && (
+                <span
+                  aria-hidden="true"
+                  data-testid="marker-demo-not-priced"
+                  className="pointer-events-none absolute left-1/2 bottom-full mb-1 -translate-x-1/2 whitespace-nowrap rounded border border-slate-300 bg-slate-50/95 px-1.5 py-0.5 text-[10px] font-medium text-slate-600 shadow dark:border-slate-600 dark:bg-slate-900/95 dark:text-slate-300"
+                >
+                  {DEMO_NOT_PRICED_LABEL}
+                </span>
+              )}
               {(selected || highlighted) && (
                 <span
                   aria-hidden="true"
                   className="pointer-events-none absolute left-1/2 top-full mt-1 -translate-x-1/2 whitespace-nowrap rounded-md bg-slate-900 px-2 py-1 text-xs font-medium text-white shadow dark:bg-white dark:text-slate-900"
                 >
                   {m.label}
-                  {previewAmount ? ` · ${previewAmount}` : showPriceEstimates && previewIncomplete ? ' · needs inputs' : ''}
+                  {previewAmount
+                    ? ` · ${previewAmount}`
+                    : showNeedsMeasurements
+                      ? ` · ${NEEDS_MEASUREMENTS_LABEL}`
+                      : showDemoNotPriced
+                        ? ` · ${DEMO_NOT_PRICED_LABEL}`
+                        : ''}
                 </span>
               )}
             </div>
           );
         })}
+
+      {showPriceEmptyState && (
+        <div
+          role="status"
+          data-testid="price-estimates-empty-state"
+          className="pointer-events-none absolute left-1/2 top-3 z-40 max-w-[min(22rem,calc(100%-5.5rem))] -translate-x-1/2 rounded-lg border border-slate-200 bg-white/95 px-3 py-2 text-center text-xs leading-snug text-slate-800 shadow-sm dark:border-slate-700 dark:bg-slate-800/95 dark:text-slate-100"
+        >
+          {PRICE_ESTIMATES_EMPTY_STATE}
+        </div>
+      )}
 
       <div className="absolute right-3 top-3 z-40 flex flex-col overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-slate-800">
         {[

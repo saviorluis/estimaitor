@@ -19,8 +19,9 @@ export interface MapMarker {
   /** 'manual' for prospects you entered; sample markers are drawn differently so the two never blur. */
   origin?: 'sample' | 'manual';
   /**
-   * Optional calculator preview for future / SampleMap price labels.
+   * Optional calculator preview for SampleMap price / status labels.
    * Ephemeral — never stored on the prospect. `none` when unavailable or sample data.
+   * Incomplete may include `missing` for non-dollar “Needs measurements” cues.
    */
   pricePreview?: MarkerPricePreview;
 }

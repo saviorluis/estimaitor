@@ -527,9 +527,9 @@ export default function ProspectsExplorer() {
           />
           Show Price Estimates
         </label>
-        <p className="mt-1 max-w-[11rem] text-[10px] leading-snug text-slate-600 dark:text-slate-300">
+        <p className="mt-1 max-w-[12rem] text-[10px] leading-snug text-slate-600 dark:text-slate-300">
           {showPriceEstimates
-            ? 'Ready calculator totals only. Pins keep property-type colors.'
+            ? 'Ready calculator totals only. Incomplete show Needs measurements. Sample demo pins are never priced.'
             : 'Off by default. Pins stay property-type colored.'}
         </p>
       </div>
