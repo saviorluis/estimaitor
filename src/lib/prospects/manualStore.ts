@@ -8,6 +8,12 @@ import {
   type ImportMeta,
   type ManualProspect,
 } from './types';
+import {
+  isDualMeasurement,
+  isEstimatorProjectType,
+  isOfficeDistanceValue,
+  isSquareFootageValue,
+} from './measurements';
 
 /** Real prospects live under their own key, apart from sample data, leads and estimator keys. */
 export const MANUAL_PROSPECTS_STORAGE_KEY = 'estimaitor_pi_prospects_v1';
@@ -88,6 +94,9 @@ export function isManualProspect(value: unknown): value is ManualProspect {
     isOptionalString(p.internalNotes) &&
     isOptionalNumber(p.stories) &&
     isOptionalNumber(p.squareFootage) &&
+    isDualMeasurement(p.squareFootageMeasure, isSquareFootageValue) &&
+    isDualMeasurement(p.estimatorProjectTypeMeasure, isEstimatorProjectType) &&
+    isDualMeasurement(p.officeDistanceMeasure, isOfficeDistanceValue) &&
     isOptionalString(p.accessNotes) &&
     isOptionalString(p.exteriorScope) &&
     isOptionalString(p.interiorScope) &&

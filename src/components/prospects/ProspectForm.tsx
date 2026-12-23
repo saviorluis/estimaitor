@@ -26,6 +26,7 @@ import {
   type AnyProspect,
 } from '@/lib/prospects/types';
 import type { SaveResult } from './useManualProspects';
+import { MeasurementFields } from './MeasurementFields';
 import { TONE_LABELS } from './styles';
 
 const INPUT =
@@ -52,7 +53,10 @@ const MAIN_FIELDS: DraftField[] = [
   'sourceNote',
 ];
 const DETAIL_FIELDS: DraftField[] = [
-  'countConfidence', 'researchedAt', 'status', 'followUpAt', 'internalNotes', 'stories', 'squareFootage', 'accessNotes',
+  'countConfidence', 'researchedAt', 'status', 'followUpAt', 'internalNotes', 'stories', 'squareFootage',
+  'squareFootageSource', 'squareFootageConfidence', 'squareFootageNote', 'estimatorProjectType',
+  'estimatorProjectTypeSource', 'estimatorProjectTypeConfidence', 'estimatorProjectTypeNote', 'distanceFromOffice',
+  'officeDistanceSource', 'officeDistanceConfidence', 'officeDistanceNote', 'accessNotes',
   'exteriorScope', 'interiorScope', 'priceLow', 'priceHigh', 'referenceUrls', 'lat', 'lng',
 ];
 const FIELD_ORDER = [...MAIN_FIELDS, ...DETAIL_FIELDS];
@@ -95,7 +99,10 @@ const ProspectForm = forwardRef<HTMLHeadingElement, ProspectFormProps>(function 
   const duplicateRef = useRef<HTMLInputElement>(null);
 
   const today = localIsoDate();
-  const validation = useMemo(() => validateDraft(draft, today), [draft, today]);
+  const previousProspect = editingId
+    ? existing.find((record): record is Extract<AnyProspect, { kind: 'manual' }> => record.kind === 'manual' && record.id === editingId)
+    : undefined;
+  const validation = useMemo(() => validateDraft(draft, today, previousProspect), [draft, today, previousProspect]);
   const errors: DraftErrors = submitted ? validation.errors : {};
   const warnings = validation.warnings;
 
@@ -111,16 +118,24 @@ const ProspectForm = forwardRef<HTMLHeadingElement, ProspectFormProps>(function 
   const [ackKey, setAckKey] = useState('');
   const duplicateBlocking = duplicates.length > 0 && !(duplicateAck && ackKey === duplicateKey);
 
-  const dirty = (Object.keys(draft) as DraftField[]).some((k) => draft[k] !== initialDraft[k]);
+  const dirty = JSON.stringify(draft) !== JSON.stringify(initialDraft);
   const filledDetails = DETAIL_FIELDS.filter((f) => {
     if (f === 'status') return draft.status !== 'new';
     if (f === 'researchedAt') return draft.researchedAt !== today;
-    return draft[f].trim() !== '';
-  }).length;
+    return String(draft[f] ?? '').trim() !== '';
+  }).length
+    + (draft.squareFootageVerified || draft.squareFootageHistory?.length ? 1 : 0)
+    + (draft.estimatorProjectTypeVerified || draft.estimatorProjectTypeHistory?.length ? 1 : 0)
+    + (draft.officeDistanceVerified || draft.officeDistanceHistory?.length ? 1 : 0);
   const needsConfidence = draft.windowCount.trim() !== '' && !draft.countConfidence;
 
   const set = (field: DraftField) => (value: string) => {
     setDraft((d) => ({ ...d, [field]: value }));
+    setSaveError(null);
+    setConfirmDiscard(false);
+  };
+  const patchDraft = (patch: Partial<ProspectDraft>) => {
+    setDraft((d) => ({ ...d, ...patch }));
     setSaveError(null);
     setConfirmDiscard(false);
   };
@@ -384,14 +399,10 @@ const ProspectForm = forwardRef<HTMLHeadingElement, ProspectFormProps>(function 
 
           <section className="space-y-3" aria-label="Building and scope">
             <h3 className={SUBHEAD}>Building and scope</h3>
-            <div className="grid grid-cols-2 gap-3">
-              <Field field="stories" label="Stories" error={errors.stories}>
-                <input {...inputProps('stories')} inputMode="numeric" autoComplete="off" />
-              </Field>
-              <Field field="squareFootage" label="Square feet" error={errors.squareFootage}>
-                <input {...inputProps('squareFootage')} inputMode="numeric" autoComplete="off" />
-              </Field>
-            </div>
+            <Field field="stories" label="Stories" error={errors.stories}>
+              <input {...inputProps('stories')} inputMode="numeric" autoComplete="off" />
+            </Field>
+            <MeasurementFields draft={draft} errors={errors} onChange={patchDraft} />
             <Field field="accessNotes" label="Access / job complexity" error={errors.accessNotes}>
               <textarea {...inputProps('accessNotes')} rows={2} maxLength={LIMITS.longNote} />
             </Field>

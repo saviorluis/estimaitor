@@ -4,8 +4,9 @@ import type { ManualProspect, ProspectStatus } from './types';
 /** Fields the edit form owns. Anything else on a stored record is carried over untouched. */
 const FORM_FIELDS: (keyof ManualProspectFields)[] = [
   'name', 'propertyType', 'address', 'coordinates', 'cleaningOpportunities', 'windowCount', 'countConfidence', 'source',
-  'researchedAt', 'status', 'internalNotes', 'stories', 'squareFootage', 'accessNotes', 'exteriorScope', 'interiorScope',
-  'preliminaryPrice', 'referenceUrls', 'followUpAt',
+  'researchedAt', 'status', 'internalNotes', 'stories', 'squareFootage', 'squareFootageMeasure',
+  'estimatorProjectTypeMeasure', 'officeDistanceMeasure', 'distanceFromOffice', 'accessNotes', 'exteriorScope',
+  'interiorScope', 'preliminaryPrice', 'referenceUrls', 'followUpAt',
 ];
 
 /** Applies a saved edit on top of the stored record, so fields the form does not manage survive. */

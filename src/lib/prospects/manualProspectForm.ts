@@ -1,17 +1,37 @@
 import { US_STATES } from '@/lib/salesTax';
+import type { ProjectType } from '@/lib/types';
+import {
+  applyLegacyWriteThrough,
+  compactDualMeasurement,
+  isEstimatorProjectType,
+  isOfficeDistanceInRange,
+  isOutOfRangeLegacySquareFootage,
+  isSquareFootageInRange,
+  measurementConfidence,
+  measurementSource,
+  SQUARE_FOOTAGE_RANGE,
+  OFFICE_DISTANCE_RANGE,
+} from './measurements';
 import {
   CLEANING_OPPORTUNITY_KINDS,
   COUNT_CONFIDENCES,
+  ESTIMATOR_PROJECT_TYPES,
   MANUAL_PROPERTY_TYPES,
   MANUAL_SOURCE_TYPES,
   PROSPECT_STATUSES,
   type AnyProspect,
   type CleaningOpportunityKind,
   type CountConfidence,
+  type DualMeasurement,
   type ManualPropertyType,
   type ManualProspect,
   type ManualSourceType,
+  type MeasurementConfidence,
+  type MeasurementSourceKind,
+  type PricingMeasurement,
   type ProspectStatus,
+  type VerifiedHistoryEntry,
+  type VerifiedMeasurement,
 } from './types';
 
 /** Everything the form edits, as the strings the inputs hold. */
@@ -36,6 +56,23 @@ export interface ProspectDraft {
   lng: string;
   stories: string;
   squareFootage: string;
+  squareFootageSource: MeasurementSourceKind | '';
+  squareFootageConfidence: MeasurementConfidence | '';
+  squareFootageNote: string;
+  squareFootageVerified?: VerifiedMeasurement<number>;
+  squareFootageHistory?: VerifiedHistoryEntry<number>[];
+  estimatorProjectType: ProjectType | '';
+  estimatorProjectTypeSource: MeasurementSourceKind | '';
+  estimatorProjectTypeConfidence: MeasurementConfidence | '';
+  estimatorProjectTypeNote: string;
+  estimatorProjectTypeVerified?: VerifiedMeasurement<ProjectType>;
+  estimatorProjectTypeHistory?: VerifiedHistoryEntry<ProjectType>[];
+  distanceFromOffice: string;
+  officeDistanceSource: MeasurementSourceKind | '';
+  officeDistanceConfidence: MeasurementConfidence | '';
+  officeDistanceNote: string;
+  officeDistanceVerified?: VerifiedMeasurement<number>;
+  officeDistanceHistory?: VerifiedHistoryEntry<number>[];
   accessNotes: string;
   exteriorScope: string;
   interiorScope: string;
@@ -45,7 +82,15 @@ export interface ProspectDraft {
   followUpAt: string;
 }
 
-export type DraftField = keyof ProspectDraft;
+export type DraftField = Exclude<
+  keyof ProspectDraft,
+  | 'squareFootageVerified'
+  | 'squareFootageHistory'
+  | 'estimatorProjectTypeVerified'
+  | 'estimatorProjectTypeHistory'
+  | 'officeDistanceVerified'
+  | 'officeDistanceHistory'
+>;
 export type DraftErrors = Partial<Record<DraftField, string>>;
 export type ManualProspectFields = Omit<ManualProspect, 'kind' | 'id' | 'dataOrigin' | 'createdAt' | 'updatedAt'>;
 
@@ -58,7 +103,8 @@ export const LIMITS = {
   referenceUrls: 10,
   windowCount: 100_000,
   stories: 200,
-  squareFootage: 10_000_000,
+  squareFootage: SQUARE_FOOTAGE_RANGE.max,
+  distanceFromOffice: OFFICE_DISTANCE_RANGE.max,
   price: 10_000_000,
 };
 
@@ -86,6 +132,17 @@ export function emptyDraft(today: string = localIsoDate()): ProspectDraft {
     lng: '',
     stories: '',
     squareFootage: '',
+    squareFootageSource: '',
+    squareFootageConfidence: '',
+    squareFootageNote: '',
+    estimatorProjectType: '',
+    estimatorProjectTypeSource: '',
+    estimatorProjectTypeConfidence: '',
+    estimatorProjectTypeNote: '',
+    distanceFromOffice: '',
+    officeDistanceSource: '',
+    officeDistanceConfidence: '',
+    officeDistanceNote: '',
     accessNotes: '',
     exteriorScope: '',
     interiorScope: '',
@@ -98,7 +155,22 @@ export function emptyDraft(today: string = localIsoDate()): ProspectDraft {
 
 const str = (n: number | undefined) => (n === undefined ? '' : String(n));
 
+function preliminaryValue<T>(measure: DualMeasurement<T> | undefined, legacy?: T): T | undefined {
+  if (measure?.preliminary) return measure.preliminary.value;
+  if (!measure && legacy !== undefined) return legacy;
+  return undefined;
+}
+
+function preliminarySource<T>(measure: DualMeasurement<T> | undefined, hasLegacy: boolean): MeasurementSourceKind | '' {
+  if (measure?.preliminary) return measure.preliminary.source;
+  if (!measure && hasLegacy) return 'legacy_unspecified';
+  return '';
+}
+
 export function draftFromProspect(p: ManualProspect): ProspectDraft {
+  const sqPreliminary = preliminaryValue(p.squareFootageMeasure, p.squareFootage);
+  const typePreliminary = preliminaryValue(p.estimatorProjectTypeMeasure);
+  const distancePreliminary = preliminaryValue(p.officeDistanceMeasure, p.distanceFromOffice);
   return {
     name: p.name || '',
     street: p.address.line1,
@@ -118,7 +190,24 @@ export function draftFromProspect(p: ManualProspect): ProspectDraft {
     lat: str(p.coordinates?.lat),
     lng: str(p.coordinates?.lng),
     stories: str(p.stories),
-    squareFootage: str(p.squareFootage),
+    squareFootage: str(sqPreliminary),
+    squareFootageSource: preliminarySource(p.squareFootageMeasure, p.squareFootage !== undefined),
+    squareFootageConfidence: p.squareFootageMeasure?.preliminary?.confidence || '',
+    squareFootageNote: p.squareFootageMeasure?.preliminary?.note || '',
+    squareFootageVerified: p.squareFootageMeasure?.verified,
+    squareFootageHistory: p.squareFootageMeasure?.verifiedHistory,
+    estimatorProjectType: typePreliminary || '',
+    estimatorProjectTypeSource: preliminarySource(p.estimatorProjectTypeMeasure, false),
+    estimatorProjectTypeConfidence: p.estimatorProjectTypeMeasure?.preliminary?.confidence || '',
+    estimatorProjectTypeNote: p.estimatorProjectTypeMeasure?.preliminary?.note || '',
+    estimatorProjectTypeVerified: p.estimatorProjectTypeMeasure?.verified,
+    estimatorProjectTypeHistory: p.estimatorProjectTypeMeasure?.verifiedHistory,
+    distanceFromOffice: str(distancePreliminary),
+    officeDistanceSource: preliminarySource(p.officeDistanceMeasure, p.distanceFromOffice !== undefined),
+    officeDistanceConfidence: p.officeDistanceMeasure?.preliminary?.confidence || '',
+    officeDistanceNote: p.officeDistanceMeasure?.preliminary?.note || '',
+    officeDistanceVerified: p.officeDistanceMeasure?.verified,
+    officeDistanceHistory: p.officeDistanceMeasure?.verifiedHistory,
     accessNotes: p.accessNotes || '',
     exteriorScope: p.exteriorScope || '',
     interiorScope: p.interiorScope || '',
@@ -172,7 +261,11 @@ export interface ValidationResult {
   fields?: ManualProspectFields;
 }
 
-export function validateDraft(draft: ProspectDraft, today: string = localIsoDate()): ValidationResult {
+export function validateDraft(
+  draft: ProspectDraft,
+  today: string = localIsoDate(),
+  previous?: ManualProspect | null
+): ValidationResult {
   const errors: DraftErrors = {};
   const warnings: DraftErrors = {};
   const t = (v: string) => v.trim();
@@ -244,7 +337,7 @@ export function validateDraft(draft: ProspectDraft, today: string = localIsoDate
     if (lat !== null && lng !== null && !errors.lat && !errors.lng) coordinates = { lat, lng };
   }
 
-  const optionalInt = (field: 'stories' | 'squareFootage', max: number, message: string) => {
+  const optionalInt = (field: 'stories', max: number, message: string) => {
     if (!t(draft[field])) return undefined;
     const n = parseNumber(draft[field], { integer: true });
     if (n === null || n < 1 || n > max) {
@@ -254,7 +347,32 @@ export function validateDraft(draft: ProspectDraft, today: string = localIsoDate
     return n;
   };
   const stories = optionalInt('stories', LIMITS.stories, 'Enter a whole number of stories, 1 or more.');
-  const squareFootage = optionalInt('squareFootage', LIMITS.squareFootage, 'Enter square footage as a whole number.');
+
+  const preservedLegacySquareFootage = preservedOutOfRangeSquareFootage(draft, previous);
+  const squareFootageMeasure = parseNumberMeasure(draft, errors, {
+    valueField: 'squareFootage',
+    sourceField: 'squareFootageSource',
+    confidenceField: 'squareFootageConfidence',
+    noteField: 'squareFootageNote',
+    verified: draft.squareFootageVerified,
+    history: draft.squareFootageHistory,
+    integer: true,
+    inRange: isSquareFootageInRange,
+    rangeMessage: `Enter square footage as a whole number from ${SQUARE_FOOTAGE_RANGE.min.toLocaleString()} to ${SQUARE_FOOTAGE_RANGE.max.toLocaleString()}.`,
+    allowUnchangedOutOfRange: preservedLegacySquareFootage !== undefined,
+  });
+  const estimatorProjectTypeMeasure = parseProjectTypeMeasure(draft, errors);
+  const officeDistanceMeasure = parseNumberMeasure(draft, errors, {
+    valueField: 'distanceFromOffice',
+    sourceField: 'officeDistanceSource',
+    confidenceField: 'officeDistanceConfidence',
+    noteField: 'officeDistanceNote',
+    verified: draft.officeDistanceVerified,
+    history: draft.officeDistanceHistory,
+    integer: false,
+    inRange: isOfficeDistanceInRange,
+    rangeMessage: `Enter distance from the office in miles, from ${OFFICE_DISTANCE_RANGE.min} to ${OFFICE_DISTANCE_RANGE.max}.`,
+  });
 
   let preliminaryPrice: ManualProspectFields['preliminaryPrice'];
   if (t(draft.priceLow) || t(draft.priceHigh)) {
@@ -281,31 +399,150 @@ export function validateDraft(draft: ProspectDraft, today: string = localIsoDate
   if (Object.keys(errors).length > 0) return { errors, warnings };
 
   const optionalText = (v: string) => t(v) || undefined;
-  return {
-    errors,
-    warnings,
-    fields: {
-      name: name || undefined,
-      propertyType: draft.propertyType as ManualPropertyType,
-      address: { line1: street, city, state: draft.state, zip },
-      coordinates,
-      cleaningOpportunities,
-      windowCount,
-      countConfidence,
-      source: { type: draft.sourceType as ManualSourceType, url: sourceUrl || undefined, note: sourceNote || undefined },
-      researchedAt: draft.researchedAt,
-      status: draft.status,
-      internalNotes: internalNotes || undefined,
-      stories,
-      squareFootage,
-      accessNotes: optionalText(draft.accessNotes),
-      exteriorScope: optionalText(draft.exteriorScope),
-      interiorScope: optionalText(draft.interiorScope),
-      preliminaryPrice,
-      referenceUrls,
-      followUpAt: optionalText(draft.followUpAt),
-    },
+  const fields: ManualProspectFields = {
+    name: name || undefined,
+    propertyType: draft.propertyType as ManualPropertyType,
+    address: { line1: street, city, state: draft.state, zip },
+    coordinates,
+    cleaningOpportunities,
+    windowCount,
+    countConfidence,
+    source: { type: draft.sourceType as ManualSourceType, url: sourceUrl || undefined, note: sourceNote || undefined },
+    researchedAt: draft.researchedAt,
+    status: draft.status,
+    internalNotes: internalNotes || undefined,
+    stories,
+    squareFootageMeasure,
+    estimatorProjectTypeMeasure,
+    officeDistanceMeasure,
+    accessNotes: optionalText(draft.accessNotes),
+    exteriorScope: optionalText(draft.exteriorScope),
+    interiorScope: optionalText(draft.interiorScope),
+    preliminaryPrice,
+    referenceUrls,
+    followUpAt: optionalText(draft.followUpAt),
   };
+  const written = applyLegacyWriteThrough({
+    kind: 'manual',
+    id: '',
+    dataOrigin: 'manual',
+    createdAt: '',
+    updatedAt: '',
+    ...fields,
+  });
+  if (written.squareFootage !== undefined) fields.squareFootage = written.squareFootage;
+  if (written.distanceFromOffice !== undefined) fields.distanceFromOffice = written.distanceFromOffice;
+  if (preservedLegacySquareFootage !== undefined && fields.squareFootage === undefined) {
+    fields.squareFootage = preservedLegacySquareFootage;
+  }
+  if (
+    preservedLegacySquareFootage !== undefined &&
+    previous?.squareFootageMeasure &&
+    !fields.squareFootageMeasure
+  ) {
+    fields.squareFootageMeasure = previous.squareFootageMeasure;
+  }
+  return { errors, warnings, fields };
+}
+
+function preservedOutOfRangeSquareFootage(draft: ProspectDraft, previous?: ManualProspect | null): number | undefined {
+  if (!previous || !isOutOfRangeLegacySquareFootage(previous.squareFootage)) return undefined;
+  const raw = draft.squareFootage.trim();
+  if (!raw) return undefined;
+  const parsed = parseNumber(draft.squareFootage, { integer: false });
+  if (parsed !== previous.squareFootage && raw !== String(previous.squareFootage)) return undefined;
+  return previous.squareFootage;
+}
+
+function parseSource(
+  draft: ProspectDraft,
+  errors: DraftErrors,
+  sourceField: DraftField,
+  confidenceField: DraftField,
+  noteField: DraftField,
+  required: boolean
+): { source?: MeasurementSourceKind; confidence?: MeasurementConfidence; note?: string } {
+  const sourceRaw = String(draft[sourceField] || '').trim();
+  const confidenceRaw = String(draft[confidenceField] || '').trim();
+  const note = String(draft[noteField] || '').trim();
+  let source: MeasurementSourceKind | undefined;
+  if (sourceRaw) {
+    source = measurementSource(sourceRaw);
+    if (!source) errors[sourceField] = 'Choose where this measurement came from.';
+  } else if (required) {
+    source = 'contractor_entered';
+  }
+  let confidence: MeasurementConfidence | undefined;
+  if (confidenceRaw) {
+    confidence = measurementConfidence(confidenceRaw);
+    if (!confidence) errors[confidenceField] = 'Choose low, medium, or high, or leave confidence blank.';
+  }
+  if (note.length > LIMITS.shortNote) errors[noteField] = `Keep the measurement note under ${LIMITS.shortNote} characters.`;
+  return { source, confidence, note: note || undefined };
+}
+
+function parseNumberMeasure(
+  draft: ProspectDraft,
+  errors: DraftErrors,
+  opts: {
+    valueField: 'squareFootage' | 'distanceFromOffice';
+    sourceField: DraftField;
+    confidenceField: DraftField;
+    noteField: DraftField;
+    verified?: VerifiedMeasurement<number>;
+    history?: VerifiedHistoryEntry<number>[];
+    integer: boolean;
+    inRange: (value: unknown) => value is number;
+    rangeMessage: string;
+    allowUnchangedOutOfRange?: boolean;
+  }
+): DualMeasurement<number> | undefined {
+  const raw = draft[opts.valueField].trim();
+  const meta = parseSource(draft, errors, opts.sourceField, opts.confidenceField, opts.noteField, Boolean(raw));
+  let preliminary: PricingMeasurement<number> | undefined;
+  if (raw) {
+    const n = parseNumber(draft[opts.valueField], { integer: opts.integer });
+    if (opts.allowUnchangedOutOfRange) {
+      // Keep the stored out-of-range legacy number; do not promote it to a pricing slot.
+    } else if (n === null || !opts.inRange(n)) errors[opts.valueField] = opts.rangeMessage;
+    else if (meta.source) {
+      preliminary = { value: n, source: meta.source };
+      if (meta.confidence) preliminary.confidence = meta.confidence;
+      if (meta.note) preliminary.note = meta.note;
+    }
+  }
+  return compactDualMeasurement({
+    preliminary,
+    verified: opts.verified,
+    verifiedHistory: opts.history,
+  });
+}
+
+function parseProjectTypeMeasure(draft: ProspectDraft, errors: DraftErrors): DualMeasurement<ProjectType> | undefined {
+  const raw = draft.estimatorProjectType;
+  const meta = parseSource(
+    draft,
+    errors,
+    'estimatorProjectTypeSource',
+    'estimatorProjectTypeConfidence',
+    'estimatorProjectTypeNote',
+    Boolean(raw)
+  );
+  let preliminary: PricingMeasurement<ProjectType> | undefined;
+  if (raw) {
+    if (!isEstimatorProjectType(raw) || !ESTIMATOR_PROJECT_TYPES.includes(raw)) {
+      errors.estimatorProjectType = 'Choose an estimator project type, or leave blank.';
+    } else if (meta.source) {
+      preliminary = { value: raw, source: meta.source };
+      if (meta.confidence) preliminary.confidence = meta.confidence;
+      if (meta.note) preliminary.note = meta.note;
+    }
+  }
+  return compactDualMeasurement({
+    preliminary,
+    verified: draft.estimatorProjectTypeVerified,
+    verifiedHistory: draft.estimatorProjectTypeHistory,
+  });
 }
 
 /** Drops keys whose value is undefined so stored records stay compact and comparable. */

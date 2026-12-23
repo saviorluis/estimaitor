@@ -8,12 +8,16 @@ import { hasValidCoordinates } from '@/lib/prospects/insights';
 import type { StatusChange } from '@/lib/prospects/manualUpdates';
 import { primaryCleaningOpportunity } from '@/lib/prospects/estimateHandoff';
 import { prospectPricePreview } from '@/lib/prospects/pricePreview';
+import { isOutOfRangeLegacySquareFootage, isSquareFootageInRange, resolvePricingInputs } from '@/lib/prospects/measurements';
+import { getProjectTypeDisplay } from '@/lib/utils';
 import {
   CLEANING_OPPORTUNITY_LABELS,
   COUNT_CONFIDENCE_LABELS,
   MANUAL_SOURCE_LABELS,
+  MEASUREMENT_SOURCE_LABELS,
   PROSPECT_STATUSES,
   PROSPECT_STATUS_LABELS,
+  type DualMeasurement,
   type ManualProspect,
   type ProspectStatus,
 } from '@/lib/prospects/types';
@@ -264,9 +268,25 @@ const ManualProspectDetail = forwardRef<HTMLHeadingElement, ManualProspectDetail
             {unverified}
           </Row>
         )}
-        {prospect.squareFootage !== undefined && (
-          <Row label="Square footage">
-            <span className="font-medium text-slate-900 dark:text-white">{formatNumber(prospect.squareFootage)} sq ft</span>
+        <SquareFootageDisplay prospect={prospect} />
+        <MeasurementReadout
+          label="Square footage measurements"
+          measure={prospect.squareFootageMeasure}
+          format={(value) => `${formatNumber(value)} sq ft`}
+        />
+        <MeasurementReadout
+          label="Estimator project type"
+          measure={prospect.estimatorProjectTypeMeasure}
+          format={(value) => getProjectTypeDisplay(value)}
+        />
+        <MeasurementReadout
+          label="Distance from office"
+          measure={prospect.officeDistanceMeasure}
+          format={(value) => `${value} mi`}
+        />
+        {prospect.distanceFromOffice !== undefined && !prospect.officeDistanceMeasure && (
+          <Row label="Distance from office">
+            <span className="font-medium text-slate-900 dark:text-white">{prospect.distanceFromOffice} mi</span>
             {unverified}
           </Row>
         )}
@@ -451,5 +471,81 @@ const ManualProspectDetail = forwardRef<HTMLHeadingElement, ManualProspectDetail
     </article>
   );
 });
+
+function SquareFootageDisplay({ prospect }: { prospect: ManualProspect }) {
+  const resolved = resolvePricingInputs(prospect).squareFootage;
+  const measure = prospect.squareFootageMeasure;
+  const stored = prospect.squareFootage;
+  if (!resolved && stored === undefined && !measure?.preliminary && !measure?.verified) return null;
+
+  const primaryValue = resolved?.value ?? stored ?? measure?.verified?.value ?? measure?.preliminary?.value;
+  const primaryStatus = resolved
+    ? resolved.tier === 'verified'
+      ? 'Verified'
+      : 'Preliminary'
+    : stored !== undefined && isOutOfRangeLegacySquareFootage(stored)
+      ? 'Not eligible for pricing'
+      : measure?.verified && isSquareFootageInRange(measure.verified.value)
+        ? 'Verified'
+        : 'Preliminary';
+
+  return (
+    <Row label="Square footage">
+      <div data-testid="square-footage-primary" data-status={primaryStatus}>
+        {primaryValue !== undefined && (
+          <p className="font-medium text-slate-900 dark:text-white">{formatNumber(primaryValue)} sq ft</p>
+        )}
+        <p className={META} data-testid="square-footage-status">
+          {primaryStatus}
+        </p>
+        {measure?.preliminary && measure?.verified && (
+          <div className="mt-1 space-y-0.5 text-sm text-slate-800 dark:text-slate-100">
+            <p data-testid="square-footage-preliminary">
+              Preliminary {formatNumber(measure.preliminary.value)} sq ft · {MEASUREMENT_SOURCE_LABELS[measure.preliminary.source]}
+            </p>
+            <p data-testid="square-footage-verified">
+              Verified {formatNumber(measure.verified.value)} sq ft · {MEASUREMENT_SOURCE_LABELS[measure.verified.source]} · {measure.verified.verifiedAt}
+            </p>
+          </div>
+        )}
+      </div>
+    </Row>
+  );
+}
+
+function MeasurementReadout<T extends string | number>({
+  label,
+  measure,
+  format,
+}: {
+  label: string;
+  measure?: DualMeasurement<T>;
+  format: (value: T) => string;
+}) {
+  if (!measure || (!measure.preliminary && !measure.verified && !measure.verifiedHistory?.length)) return null;
+  return (
+    <Row label={label}>
+      {measure.preliminary && (
+        <p className="text-sm text-slate-900 dark:text-white">
+          Preliminary {format(measure.preliminary.value)} · {MEASUREMENT_SOURCE_LABELS[measure.preliminary.source]}
+        </p>
+      )}
+      {measure.verified && (
+        <p className="text-sm text-slate-900 dark:text-white">
+          Verified {format(measure.verified.value)} · {MEASUREMENT_SOURCE_LABELS[measure.verified.source]} · {measure.verified.verifiedAt}
+        </p>
+      )}
+      {measure.verifiedHistory && measure.verifiedHistory.length > 0 && (
+        <ul className="mt-1 list-disc pl-5 text-sm text-slate-800 dark:text-slate-100">
+          {measure.verifiedHistory.map((entry, index) => (
+            <li key={`${entry.recordedAt}-${index}`}>
+              Previous verified {format(entry.value)} · {entry.reason} · {entry.verifiedAt}
+            </li>
+          ))}
+        </ul>
+      )}
+    </Row>
+  );
+}
 
 export default ManualProspectDetail;

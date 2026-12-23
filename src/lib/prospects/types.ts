@@ -1,5 +1,34 @@
 import type { ProjectType, WindowServiceSides } from '@/lib/types';
 
+/** Stored estimator ProjectType values. Independent of propertyType and researchProjectType. */
+export const ESTIMATOR_PROJECT_TYPES = [
+  'restaurant',
+  'fast_food',
+  'medical',
+  'retail',
+  'office',
+  'industrial',
+  'educational',
+  'hotel',
+  'jewelry_store',
+  'grocery_store',
+  'hardware_store',
+  'yoga_studio',
+  'kids_fitness',
+  'bakery',
+  'interactive_toy_store',
+  'church',
+  'arcade',
+  'coffee_shop',
+  'fire_station',
+  'home_renovation',
+  'building_shell',
+  'assisted_living',
+  'truck_stop',
+  'luxury_garage',
+  'other',
+] as const satisfies readonly ProjectType[];
+
 /** How sure we are about a single fact shown on a prospect. */
 export type FactKind = 'verified' | 'reported' | 'estimated';
 export type Confidence = 'high' | 'medium' | 'low';
@@ -191,6 +220,66 @@ export interface ImportMeta {
   unknownFields?: Record<string, string>;
 }
 
+export const MEASUREMENT_SOURCE_KINDS = [
+  'contractor_entered',
+  'site_visit',
+  'client_provided',
+  'public_record',
+  'listing',
+  'drive_by',
+  'past_job',
+  'trusted_document',
+  'legacy_unspecified',
+] as const;
+export type MeasurementSourceKind = (typeof MEASUREMENT_SOURCE_KINDS)[number];
+export const MEASUREMENT_SOURCE_LABELS: Record<MeasurementSourceKind, string> = {
+  contractor_entered: 'Contractor entered',
+  site_visit: 'Site visit',
+  client_provided: 'Client provided',
+  public_record: 'Public record',
+  listing: 'Listing',
+  drive_by: 'Drive-by',
+  past_job: 'Past job',
+  trusted_document: 'Trusted document',
+  legacy_unspecified: 'Legacy unspecified',
+};
+
+export const MEASUREMENT_CONFIDENCES = ['low', 'medium', 'high'] as const;
+export type MeasurementConfidence = (typeof MEASUREMENT_CONFIDENCES)[number];
+
+export interface PricingMeasurement<T> {
+  value: T;
+  source: MeasurementSourceKind;
+  /** Never upgrades a measurement to verified. */
+  confidence?: MeasurementConfidence;
+  note?: string;
+}
+
+export interface VerifiedMeasurement<T> extends PricingMeasurement<T> {
+  /** ISO date (YYYY-MM-DD); required. */
+  verifiedAt: string;
+}
+
+export interface VerifiedHistoryEntry<T> {
+  value: T;
+  source: MeasurementSourceKind;
+  verifiedAt: string;
+  note?: string;
+  /** ISO date this entry was appended. */
+  recordedAt: string;
+  reason: 'replaced' | 'unverified';
+}
+
+export interface DualMeasurement<T> {
+  preliminary?: PricingMeasurement<T>;
+  verified?: VerifiedMeasurement<T>;
+  /**
+   * Append-only prior verified measurements. Compatible with localStorage.
+   * Not a general audit log. Never rewritten or truncated by later edits.
+   */
+  verifiedHistory?: VerifiedHistoryEntry<T>[];
+}
+
 /** A real prospect entered by hand or imported. Stored in browser storage, never in the sample-data file. */
 export interface ManualProspect {
   kind: 'manual';
@@ -208,6 +297,7 @@ export interface ManualProspect {
   largeWindows?: number;
   highAccessWindows?: number;
   windowServiceSides?: WindowServiceSides;
+  /** Legacy write-through: best available in-range office distance. Stage A still reads this. */
   distanceFromOffice?: number;
   contactName?: string;
   contactPhone?: string;
@@ -218,7 +308,14 @@ export interface ManualProspect {
   status: ProspectStatus;
   internalNotes?: string;
   stories?: number;
+  /** Legacy write-through: best available in-range square footage. */
   squareFootage?: number;
+  /** Dual preliminary/verified square footage. Optional; absent on old records. */
+  squareFootageMeasure?: DualMeasurement<number>;
+  /** Dual estimator ProjectType. Never copied from propertyType or researchProjectType. */
+  estimatorProjectTypeMeasure?: DualMeasurement<ProjectType>;
+  /** Dual one-way miles from the office. */
+  officeDistanceMeasure?: DualMeasurement<number>;
   accessNotes?: string;
   exteriorScope?: string;
   interiorScope?: string;
